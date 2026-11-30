@@ -1,7 +1,7 @@
 /*****************************************************
  *
  * 00_main.c : Resuelve puzles criptoaritmeticos
- *                      usando asignacion de letras y recursividad
+ *             usando asignacion de letras y recursividad
  *
  * Programmer: Elias
  *

@@ -2,3 +2,5 @@
 zig-out/
 src/out/
 src/test
+.DS_STORE
+AGENTS.md

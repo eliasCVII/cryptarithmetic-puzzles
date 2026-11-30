@@ -18,6 +18,8 @@
 #define BASE 10
 #define PUZ_SIZE 16
 
+unsigned long nodes;
+
 struct puzzle {
   char *words[PUZ_SIZE];
   unsigned char word_len[PUZ_SIZE];
@@ -153,6 +155,7 @@ unsigned long search(struct puzzle *puz, unsigned char index, int print) {
   unsigned long count;
   unsigned int d, i;
 
+  nodes = nodes + 1;
   if (!solve_puzzle_helper(puz, 0, 0, index))
     return 0;
   // Caso base: todas las letras tienen un digito asignado
@@ -182,7 +185,7 @@ unsigned long search(struct puzzle *puz, unsigned char index, int print) {
  *
  */
 void bench(struct puzzle *puz, int print) {
-  unsigned long count;
+  unsigned long count, nodes0;
   long t_start, t_end;
   float elapsed, sec, us;
 
@@ -192,10 +195,12 @@ void bench(struct puzzle *puz, int print) {
   elapsed = t_end - t_start;
   sec = elapsed / CLOCKS_PER_SEC;
   us = sec * 1000000.0;
+  nodes0 = nodes;
   if (print)
     search(puz, 0, 1);
   printf("%lu solutions\n", count);
   printf("%f s (%.2f us)\n", sec, us);
+  printf("Nodes visited: %lu\n", nodes0);
 }
 
 /*
@@ -212,6 +217,7 @@ int main(int argc, char *argv[]) {
     if (!file)
       return 1;
     while (fgets(line, sizeof(line), file)) {
+      nodes = 0;
       printf("\n%s", line);
       puz = calloc(1, sizeof(struct puzzle));
       puz->num_words = parse(line, puz->words);
