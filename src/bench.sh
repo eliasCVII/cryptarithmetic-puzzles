@@ -11,19 +11,19 @@ n=$1
 puzzles=$2
 shift 2
 mkdir -p out results
-name=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname -s)
+name=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)
 csv=$name.csv
 echo "version,run,puzzle,solutions,seconds,nodes" > "$csv"
 
 {
-  echo "# $(date '+%d/%m/%Y %H:%M:%S')  $(hostname -s)  $(uname -sm)"
+  echo "# $(date '+%d/%m/%Y %H:%M:%S')  $(hostname)  $(uname -sm)"
   echo "# $(gcc --version | head -n 1)  -O0  n=$n  puzzles=$puzzles"
   echo
 
   for src in "$@"; do
     ver=$(basename "$src" .c)
     bin=out/bench_$ver
-    gcc -Wall -Wextra -O0 -o "$bin" "$src"
+    gcc -O0 -o "$bin" "$src"
     "$bin" "$puzzles" count > /dev/null # se salta la primera ejecucion
 
     # Ejecuta los binarios N veces, cada puzle queda como una fila del csv:
