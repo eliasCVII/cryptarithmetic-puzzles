@@ -4,3 +4,8 @@ src/out/
 src/test
 .DS_STORE
 AGENTS.md
+
+/solver
+/*.o
+/gmon.out
+/resultados*/
