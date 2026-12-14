@@ -1,0 +1,166 @@
+/*****************************************************
+ *
+ * 00a_main.c : Inicios y largos sin reemplazar letras
+ *
+ * Programmers: E. Contreras V. y N. Diaz G.
+ *
+ ****************************************************/
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define BASE 10
+
+struct puzle {
+  char *texto;
+  unsigned int *inicio;
+  unsigned int *largos;
+  unsigned int cantidad_palabras;
+  unsigned int largo_maximo;
+  unsigned char digitos_asignados[BASE];
+  unsigned char digitos_usados[BASE];
+  char letras_distintas[BASE];
+  unsigned char cantidad_letras;
+};
+
+unsigned long MemoriaNecesaria(struct puzle *p, unsigned int largo) {
+  unsigned long memoria, palabras;
+
+  palabras = p->cantidad_palabras;
+
+  memoria = sizeof(struct puzle) + largo + 1;
+  return memoria + 2 * palabras * sizeof(unsigned int);
+}
+
+void Liberar(struct puzle *p) {
+  free(p->inicio);
+  free(p->largos);
+  free(p);
+}
+
+unsigned char RegistrarLetra(struct puzle *p, char letra) {
+  unsigned char i;
+
+  for (i = 0; i < p->cantidad_letras; i = i + 1) {
+    if (p->letras_distintas[i] == letra) {
+      return i;
+    }
+  }
+  if (i == BASE) {
+    return BASE;
+  }
+  p->letras_distintas[i] = letra;
+  p->cantidad_letras = i + 1;
+  return i;
+}
+
+int SepararPalabras(struct puzle *p, char *texto) {
+  unsigned int i, j;
+
+  p->texto = texto;
+  p->inicio = calloc(p->cantidad_palabras, sizeof(unsigned int));
+  p->largos = calloc(p->cantidad_palabras, sizeof(unsigned int));
+  if (p->inicio == NULL || p->largos == NULL) {
+    return 0;
+  }
+  j = 0;
+  for (i = 0; texto[i] != '\0'; i = i + 1) {
+    if (texto[i] == '+' || texto[i] == '=') {
+      p->largos[j] = i - p->inicio[j];
+      j = j + 1;
+      p->inicio[j] = i + 1;
+    }
+  }
+  p->largos[j] = i - p->inicio[j];
+  return 1;
+}
+
+int Preparar(struct puzle *p, char *texto) {
+  unsigned int i, j, posicion;
+  unsigned char indice;
+
+  if (!SepararPalabras(p, texto)) {
+    return -1;
+  }
+  for (i = 0; i < p->cantidad_palabras; i = i + 1) {
+    for (j = 0; j < p->largos[i]; j = j + 1) {
+      posicion = p->inicio[i] + j;
+      indice = RegistrarLetra(p, texto[posicion]);
+      if (indice == BASE) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
+unsigned char Digito(struct puzle *p, char letra) {
+  unsigned char i;
+
+  for (i = 0; i < p->cantidad_letras; i = i + 1) {
+    if (p->letras_distintas[i] == letra) {
+      return p->digitos_asignados[i];
+    }
+  }
+  return BASE;
+}
+
+int Verificar(struct puzle *p, unsigned int columna, unsigned int acarreo) {
+  unsigned int i, largo, resultado, suma;
+  unsigned char esperado;
+  char letra;
+
+  if (columna == p->largo_maximo) {
+    return acarreo == 0;
+  }
+  suma = acarreo;
+  resultado = p->cantidad_palabras - 1;
+  for (i = 0; i < resultado; i = i + 1) {
+    largo = p->largos[i];
+    if (columna < largo) {
+      letra = p->texto[p->inicio[i] + largo - columna - 1];
+      suma = suma + Digito(p, letra);
+    }
+  }
+  esperado = 0;
+  largo = p->largos[resultado];
+  if (columna < largo) {
+    letra = p->texto[p->inicio[resultado] + largo - columna - 1];
+    esperado = Digito(p, letra);
+  }
+  if (suma % BASE != esperado) {
+    return 0;
+  }
+  return Verificar(p, columna + 1, suma / BASE);
+}
+
+int Buscar(struct puzle *p, unsigned char nivel) {
+  unsigned char d;
+
+  if (nivel == p->cantidad_letras) {
+    return Verificar(p, 0, 0);
+  }
+  for (d = 0; d < BASE; d = d + 1) {
+    if (!p->digitos_usados[d]) {
+      p->digitos_asignados[nivel] = d;
+      p->digitos_usados[d] = 1;
+      if (Buscar(p, nivel + 1)) {
+        return 1;
+      }
+      p->digitos_usados[d] = 0;
+    }
+  }
+  return 0;
+}
+
+int Resolver(struct puzle *p) {
+  return Buscar(p, 0);
+}
+
+#include "utilidades.h"
+
+int main(int argc, char *argv[]) {
+  return Ejecutar(argc, argv, "00a");
+}

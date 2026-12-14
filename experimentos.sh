@@ -11,13 +11,11 @@ if [[ $modo == ayuda || $# -lt 2 ]]; then
 fi
 salida=$2
 limite=1000000000
-variantes=(00 01 02 03 04 05 06)
-primera=0
+variantes=(00 00a 01 01a 01b 02 03 04 04a 05 06)
 veces=${VECES:-1}
 [[ $veces =~ ^[1-9][0-9]*$ ]] || exit 2
 if [[ $modo == localidad ]]; then
     variantes=(05 06)
-    primera=5
     modo=tiempos
 fi
 case $modo in
@@ -121,7 +119,7 @@ corridas() {
 if [[ $modo == tiempos || $modo == todo ]]; then
     corridas
     esperadas=$(awk 'NF {n++} END {print n+0}' entrada.txt)
-    awk -v esperadas="$esperadas" -v primera="$primera" -v reps="$repeticiones" -f "$fuentes/resumen.awk" tiempos.csv > resumen.csv
+    awk -v esperadas="$esperadas" -v lista="${variantes[*]}" -v reps="$repeticiones" -f "$fuentes/resumen.awk" tiempos.csv > resumen.csv
     if command -v gnuplot > /dev/null; then
         gnuplot "$fuentes/graficos.gp"
     fi
@@ -154,7 +152,7 @@ if [[ $modo == nodos || $modo == todo ]]; then
 fi
 
 if [[ $modo == perfiles || $modo == todo ]]; then
-    for v in 04 05 06; do
+    for v in 04 04a 05 06; do
         gcc -pg "$fuentes/${v}_main.c" -o "$temporal/perfil$v"
         resolver "$temporal/perfil$v" entrada.txt "$veces" > /dev/null
         gprof "$temporal/perfil$v" > "gprof_$v.txt"

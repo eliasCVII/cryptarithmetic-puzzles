@@ -90,7 +90,7 @@ void Mostrar(struct puzle *p, int encontrada) {
   printf("\n");
 }
 
-int Medir(FILE *archivo, unsigned long linea, unsigned int version, unsigned int veces) {
+int Medir(FILE *archivo, unsigned long linea, char *version, unsigned int veces) {
   struct puzle *p;
   char *texto;
   unsigned int largo, palabras, maximo, i;
@@ -135,7 +135,7 @@ int Medir(FILE *archivo, unsigned long linea, unsigned int version, unsigned int
     free(texto);
     return -1;
   }
-  if (version == 6) {
+  if (strcmp(version, "06") == 0) {
     free(texto);
     texto = NULL;
   }
@@ -155,7 +155,7 @@ int Medir(FILE *archivo, unsigned long linea, unsigned int version, unsigned int
     free(texto);
     return -1;
   }
-  printf("%02u,%lu,%u,%u,", version, linea, palabras - 1, maximo);
+  printf("%s,%lu,%u,%u,", version, linea, palabras - 1, maximo);
   if (estado == 0) {
     printf(">10,");
   } else {
@@ -170,7 +170,7 @@ int Medir(FILE *archivo, unsigned long linea, unsigned int version, unsigned int
   return 1;
 }
 
-int Ejecutar(int argc, char *argv[], unsigned int version) {
+int Ejecutar(int argc, char *argv[], char *version) {
   FILE *archivo;
   unsigned long linea, veces;
   int estado;

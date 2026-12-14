@@ -166,5 +166,5 @@ int Resolver(struct puzle *p) {
 #include "utilidades.h"
 
 int main(int argc, char *argv[]) {
-  return Ejecutar(argc, argv, 2);
+  return Ejecutar(argc, argv, "02");
 }

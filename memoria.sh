@@ -10,7 +10,7 @@ salida=$2
 m=$3
 menor=$4
 mayor=$5
-[[ $version =~ ^0[0-6]$ ]] || exit 1
+[[ $version =~ ^(0[0-6]|00a|01[ab]|04a)$ ]] || exit 1
 for valor in "$m" "$menor" "$mayor"; do
     [[ $valor =~ ^[1-9][0-9]{0,8}$ ]] || exit 1
 done

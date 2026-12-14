@@ -178,5 +178,5 @@ int Resolver(struct puzle *p) {
 #include "utilidades.h"
 
 int main(int argc, char *argv[]) {
-  return Ejecutar(argc, argv, 4);
+  return Ejecutar(argc, argv, "04");
 }
