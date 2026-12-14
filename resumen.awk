@@ -1,7 +1,7 @@
 BEGIN { FS=OFS="," }
 NR==1 {
     if ($1!="rep" || $11!="busqueda_s") { fallo=1; exit 1 }
-    print "version,opt,linea,sumandos,largo,soluciones,lectura_s,preparacion_s,busqueda_s,total_s,min_busqueda_s,max_busqueda_s"
+    print "version,opt,linea,sumandos,largo,encontrada,lectura_s,preparacion_s,busqueda_s,total_s,min_busqueda_s,max_busqueda_s,bytes_solicitados"
     next
 }
 function agregar(k,campo,valor,    i) {
@@ -18,28 +18,37 @@ function mediana(k,campo,    n) {
 {
     v=$3+0; o=$2+0; linea=$4+0
     k=v SUBSEP o SUBSEP linea
-    if ($1<1 || $1>reps || v<primera || v>9 || o<0 || o>3 || repetido[k,$1]++) {
+    if ($1<1 || $1>reps || v<primera || v>6 || o<0 || o>3 || repetido[k,$1]++) {
         print "Configuracion o repeticion invalida en la fila " NR > "/dev/stderr"; fallo=1; next
     }
     cuenta[k]++
     if (linea>ultima) ultima=linea
+    if (!(linea in existe)) distintas++
     existe[linea]=1
-    grupo=(v<2 ? 0 : 1) SUBSEP linea
-    if ((grupo in soluciones) && soluciones[grupo]!=$8) {
-        print "Conteos distintos en el puzzle " linea > "/dev/stderr"; fallo=1
+    if (NF!=13 || $8 !~ /^[01]$/ || ($8==0)!=($13=="-1")) {fallo=1; next}
+    bytes[k]=$12
+    orden=(v<2 ? 0 : 1) SUBSEP linea
+    if ((orden in asignacion) && asignacion[orden]!=$13) {
+        print "Cambio de primera solucion en la linea " linea > "/dev/stderr"; fallo=1
     }
-    soluciones[grupo]=$8; sumandos[linea]=$5; largo[linea]=$6
+    asignacion[orden]=$13
+    grupo=linea
+    if ((grupo in encontrada) && encontrada[grupo]!=$8) {
+        print "Resultados incompatibles en el puzzle " linea > "/dev/stderr"; fallo=1
+    }
+    encontrada[grupo]=$8; sumandos[linea]=$5; largo[linea]=$6
     agregar(k,"lectura",$9+0); agregar(k,"preparacion",$10+0)
-    if ($11==0) sin_resolucion++
+    if ($11==0 && $7!=">10") sin_resolucion++
     agregar(k,"buscar",$11+0); agregar(k,"total",$9+$10+$11)
 }
 END {
     if (sin_resolucion) print sin_resolucion " búsquedas sin resolución temporal. Aumentar VECES." > "/dev/stderr"
+    if (distintas!=esperadas) {print "Faltan casos" > "/dev/stderr"; fallo=1}
     if (fallo || !ultima) exit 1
-    for (v=primera;v<=9;v++) for (o=0;o<=3;o++) for (l=1;l<=ultima;l++) {
+    for (v=primera;v<=6;v++) for (o=0;o<=3;o++) for (l=1;l<=ultima;l++) {
         if (!(l in existe)) continue
         k=v SUBSEP o SUBSEP l
         if (cuenta[k]!=reps) { print "Faltan mediciones" > "/dev/stderr"; exit 1 }
-        printf "%02d,%d,%d,%d,%d,%d,%.12f,%.12f,%.12f,%.12f,%.12f,%.12f\n",v,o,l,sumandos[l],largo[l],soluciones[(v<2 ? 0 : 1) SUBSEP l],mediana(k,"lectura"),mediana(k,"preparacion"),mediana(k,"buscar"),mediana(k,"total"),datos[k,"buscar",1],datos[k,"buscar",reps]
+        printf "%02d,%d,%d,%d,%d,%d,%.12f,%.12f,%.12f,%.12f,%.12f,%.12f,%d\n",v,o,l,sumandos[l],largo[l],encontrada[l],mediana(k,"lectura"),mediana(k,"preparacion"),mediana(k,"buscar"),mediana(k,"total"),datos[k,"buscar",1],datos[k,"buscar",reps],bytes[k]
     }
 }

@@ -1,252 +1,189 @@
 /*****************************************************
  *
- * utilidades.h : Lectura, preparacion y medicion
+ * utilidades.h : Lectura, medicion y salida por caso
  *
  * Programmers: E. Contreras V. y N. Diaz G.
  *
- * Santiago de Chile, 9/12/2026
- *
  ****************************************************/
 
-int LeerLinea(FILE *archivo, char **linea, unsigned int *capacidad, unsigned long *bytes_base) {
-  fpos_t inicio;
-  unsigned long largo, bytes_por_palabra;
-  int caracter;
+#define PRESUPUESTO_BYTES 1000000000UL
 
-  if (fgetpos(archivo, &inicio) != 0) {
-    perror("Posicion del archivo de entrada");
+int Dimensionar(FILE *archivo, unsigned int *largo, unsigned int *palabras, unsigned int *maximo) {
+  int caracter;
+  unsigned int actual;
+  long inicio;
+
+  inicio = ftell(archivo);
+  if (inicio < 0) {
     return -1;
   }
-  largo = 0;
-  *capacidad = 1;
+  *largo = 0;
+  *palabras = 1;
+  *maximo = 0;
+  actual = 0;
   caracter = fgetc(archivo);
-  while (caracter != EOF && caracter != '\n') {
-    largo = largo + 1;
-    if (largo >= PRESUPUESTO_BYTES) {
-      fprintf(stderr, "La linea por si sola excede la memoria disponible.\n");
+  while (caracter != EOF && caracter != '\n' && caracter != '\r') {
+    if (*largo >= PRESUPUESTO_BYTES - 1) {
+      fprintf(stderr, "La linea excede el presupuesto de memoria.\n");
       return -1;
     }
+    *largo = *largo + 1;
     if (caracter == '+' || caracter == '=') {
-      *capacidad = *capacidad + 1;
+      *palabras = *palabras + 1;
+      actual = 0;
+    } else {
+      actual = actual + 1;
+      if (actual > *maximo) {
+        *maximo = actual;
+      }
     }
     caracter = fgetc(archivo);
   }
   if (ferror(archivo)) {
-    perror("Lectura");
     return -1;
   }
-  if (caracter == EOF && largo == 0) {
+  if (caracter == EOF && *largo == 0) {
     return 0;
   }
-  bytes_por_palabra = sizeof(char *) + sizeof(unsigned int);
-  if (*capacidad > (PRESUPUESTO_BYTES - largo - 1) / bytes_por_palabra) {
-    fprintf(stderr, "El texto y los arreglos de palabras exceden el presupuesto.\n");
+  if (fseek(archivo, inicio, SEEK_SET) != 0) {
     return -1;
   }
-  *bytes_base = largo + 1 + *capacidad * bytes_por_palabra;
-  if (fsetpos(archivo, &inicio) != 0) {
-    perror("Posicion del archivo de entrada");
-    return -1;
-  }
-  *linea = calloc(largo + 1, sizeof(char));
-  if (!*linea) {
-    perror("Reserva de la linea");
-    return -1;
-  }
-  if (fread(*linea, 1, largo, archivo) != largo || fgetc(archivo) != caracter ||
-      ferror(archivo)) {
-    fprintf(stderr, "No se pudo releer la misma linea del archivo.\n");
-    free(*linea);
-    return -1;
-  }
-  if (largo > 0 && (*linea)[largo - 1] == '\r') {
-    (*linea)[largo - 1] = '\0';
-  }
   return 1;
 }
 
-int SepararPalabras(struct puzle *caso, char *texto) {
-  unsigned int i;
-  char *fin;
-
-  caso->palabras = calloc(caso->cantidad_palabras, sizeof(char *));
-  caso->largos = calloc(caso->cantidad_palabras, sizeof(unsigned int));
-  if (!caso->palabras || !caso->largos) {
-    perror("Reserva de palabras");
-    return 0;
-  }
-  for (i = 0; i < caso->cantidad_palabras; i = i + 1) {
-    caso->palabras[i] = texto;
-    fin = strpbrk(texto, "+=");
-    if (fin != NULL) {
-      *fin = '\0';
-    }
-    caso->largos[i] = strlen(texto);
-    if (caso->largos[i] > caso->largo_maximo) {
-      caso->largo_maximo = caso->largos[i];
-    }
-    if (fin != NULL) {
-      texto = fin + 1;
-    }
-  }
-  return 1;
-}
-
-int RegistrarLetra(struct puzle *caso, char letra) {
-  unsigned int i;
-
-  for (i = 0; i < caso->cantidad_letras; i = i + 1) {
-    if (caso->letras_distintas[i] == letra) {
-      return 1;
-    }
-  }
-  if (caso->cantidad_letras == BASE) {
-    return 0;
-  }
-  caso->letras_distintas[caso->cantidad_letras] = letra;
-  caso->cantidad_letras = caso->cantidad_letras + 1;
-  return 1;
-}
-
-void IndexarPalabras(struct puzle *caso) {
-  unsigned int palabra, posicion, indice;
-  char letra;
-
-  for (palabra = 0; palabra < caso->cantidad_palabras; palabra = palabra + 1) {
-    for (posicion = 0; posicion < caso->largos[palabra]; posicion = posicion + 1) {
-      letra = caso->palabras[palabra][posicion];
-      for (indice = 0; indice < caso->cantidad_letras; indice = indice + 1) {
-        if (caso->letras_distintas[indice] == letra) {
-          caso->palabras[palabra][posicion] = indice;
-          break;
-        }
-      }
-    }
-  }
-}
-
-int RegistrarPorAparicion(struct puzle *caso) {
-  unsigned int palabra, posicion;
-
-  for (palabra = 0; palabra < caso->cantidad_palabras; palabra = palabra + 1) {
-    for (posicion = 0; posicion < caso->largos[palabra]; posicion = posicion + 1) {
-      if (!RegistrarLetra(caso, caso->palabras[palabra][posicion])) {
-        return 0;
-      }
-    }
-  }
-  return 1;
-}
-
-
-int RegistrarPorColumnas(struct puzle *caso) {
-  unsigned int columna, palabra, largo;
-
-  for (columna = 0; columna < caso->largo_maximo; columna = columna + 1) {
-    for (palabra = 0; palabra < caso->cantidad_palabras; palabra = palabra + 1) {
-      largo = caso->largos[palabra];
-      if (columna < largo) {
-        if (!RegistrarLetra(caso, caso->palabras[palabra][largo - columna - 1])) {
-          return 0;
-        }
-      }
-    }
-  }
-  return 1;
-}
-
-
-int Medir(FILE *archivo, unsigned long linea, unsigned int version, int imprimir,
-          unsigned long veces) {
-  struct puzle p = {0};
-  clock_t inicio, lectura, listo, fin;
+char *LeerTexto(FILE *archivo, unsigned int largo) {
   char *texto;
-  int estado, posible;
-  unsigned long soluciones, i;
+  int caracter;
+
+  texto = calloc(largo + 1, sizeof(char));
+  if (texto == NULL) {
+    return NULL;
+  }
+  if (fread(texto, sizeof(char), largo, archivo) != largo) {
+    free(texto);
+    return NULL;
+  }
+  caracter = fgetc(archivo);
+  if (caracter == '\r') {
+    caracter = fgetc(archivo);
+  }
+  if ((caracter != '\n' && caracter != EOF) || ferror(archivo)) {
+    free(texto);
+    return NULL;
+  }
+  return texto;
+}
+
+void Mostrar(struct puzle *p, int encontrada) {
+  unsigned char i;
+
+  if (!encontrada) {
+    printf("-1\n");
+    return;
+  }
+  for (i = 0; i < p->cantidad_letras; i = i + 1) {
+    if (i > 0) {
+      printf(" ");
+    }
+    printf("%c=%d", p->letras_distintas[i], p->digitos_asignados[i]);
+  }
+  printf("\n");
+}
+
+int Medir(FILE *archivo, unsigned long linea, unsigned int version, unsigned int veces) {
+  struct puzle *p;
+  char *texto;
+  unsigned int largo, palabras, maximo, i;
+  unsigned long memoria;
+  clock_t inicio, lectura, listo, fin;
+  int estado, encontrada;
 
   inicio = clock();
-  estado = LeerLinea(archivo, &texto, &p.cantidad_palabras, &p.bytes_base);
-  if (estado < 1) {
+  estado = Dimensionar(archivo, &largo, &palabras, &maximo);
+  if (estado != 1) {
     return estado;
   }
-  if (*texto == '\0') {
+  p = calloc(1, sizeof(struct puzle));
+  if (p == NULL) {
+    perror("Reserva del puzle");
+    return -1;
+  }
+  p->cantidad_palabras = palabras;
+  p->largo_maximo = maximo;
+  memoria = MemoriaNecesaria(p, largo);
+  if (memoria > PRESUPUESTO_BYTES) {
+    fprintf(stderr, "La reserva excede el presupuesto de memoria.\n");
+    free(p);
+    return -1;
+  }
+  texto = LeerTexto(archivo, largo);
+  if (texto == NULL) {
+    perror("Lectura o reserva del texto");
+    free(p);
+    return -1;
+  }
+  if (largo == 0) {
     free(texto);
+    free(p);
     return 1;
   }
   lectura = clock();
-  posible = 0;
-  soluciones = 0;
-  estado = SepararPalabras(&p, texto);
-  if (estado) {
-    if (version < 2) {
-      posible = RegistrarPorAparicion(&p);
-    } else {
-      posible = RegistrarPorColumnas(&p);
-    }
-    if (posible && version > 0) {
-      IndexarPalabras(&p);
-    }
-    if (posible) {
-      estado = PREPARAR_CASO(&p);
-    }
+  estado = Preparar(p, texto);
+  if (estado < 0) {
+    perror("Reserva de datos");
+    Liberar(p);
+    free(texto);
+    return -1;
   }
+  if (version == 6) {
+    free(texto);
+    texto = NULL;
+  }
+  encontrada = 0;
   listo = clock();
-  if (estado && posible) {
+  if (estado == 1) {
     for (i = 0; i < veces; i = i + 1) {
-      soluciones = Buscar(&p, 0);
+      memset(p->digitos_usados, 0, sizeof(p->digitos_usados));
+      memset(p->digitos_asignados, 0, sizeof(p->digitos_asignados));
+      encontrada = Resolver(p);
     }
   }
   fin = clock();
   if (inicio == -1 || lectura < inicio || listo < lectura || fin < listo) {
-    fprintf(stderr, "Reloj de CPU no disponible.\n");
-    estado = 0;
-  }
-  if (estado) {
-    printf("%02u,%lu,%u,%u,", version, linea, p.cantidad_palabras - 1, p.largo_maximo);
-    if (posible) {
-      printf("%d,", p.cantidad_letras);
-    } else {
-      printf(">10,");
-    }
-    printf("%lu,%.12f,%.12f,%.12f\n", soluciones,
-           1.0 * (lectura - inicio) / CLOCKS_PER_SEC,
-           1.0 * (listo - lectura) / CLOCKS_PER_SEC,
-           1.0 * (fin - listo) / CLOCKS_PER_SEC / veces);
-    if (imprimir && posible) {
-      p.imprimir = 1;
-      Buscar(&p, 0);
-    }
-  }
-  free(p.inicio_columna);
-  free(p.sumandos_por_columna);
-  free(p.resultado_por_columna);
-  free(p.largos);
-  free(p.palabras);
-  free(texto);
-  if (!estado) {
+    fprintf(stderr, "Error del reloj de CPU.\n");
+    Liberar(p);
+    free(texto);
     return -1;
   }
+  printf("%02u,%lu,%u,%u,", version, linea, palabras - 1, maximo);
+  if (estado == 0) {
+    printf(">10,");
+  } else {
+    printf("%d,", p->cantidad_letras);
+  }
+  printf("%d,%.12f,", encontrada, 1.0 * (lectura - inicio) / CLOCKS_PER_SEC);
+  printf("%.12f,", 1.0 * (listo - lectura) / CLOCKS_PER_SEC);
+  printf("%.12f,%lu,", 1.0 * (fin - listo) / CLOCKS_PER_SEC / veces, memoria);
+  Mostrar(p, encontrada);
+  Liberar(p);
+  free(texto);
   return 1;
 }
 
 int Ejecutar(int argc, char *argv[], unsigned int version) {
   FILE *archivo;
   unsigned long linea, veces;
-  int estado, imprimir;
+  int estado;
 
-  if (argc < 2 || argc > 3) {
-    fprintf(stderr, "Uso: %s archivo [count|all|repeticiones]\n", argv[0]);
+  if (argc < 2 || argc > 3 || sizeof(unsigned long) < 8 || sizeof(unsigned int) < 4) {
+    fprintf(stderr, "Uso en Linux de 64 bits: %s archivo [repeticiones]\n", argv[0]);
     return 1;
   }
-  imprimir = 0;
   veces = 1;
-  if (argc == 3 && strcmp(argv[2], "count") != 0) {
-    imprimir = strcmp(argv[2], "all") == 0;
-    if (!imprimir) {
-      veces = strtoul(argv[2], NULL, 10);
-      if (!veces || strspn(argv[2], "0123456789") != strlen(argv[2])) {
-        return 1;
-      }
+  if (argc == 3) {
+    veces = strtoul(argv[2], NULL, 10);
+    if (veces == 0 || veces > 4294967295UL || strspn(argv[2], "0123456789") != strlen(argv[2])) {
+      return 1;
     }
   }
   archivo = fopen(argv[1], "rb");
@@ -254,16 +191,18 @@ int Ejecutar(int argc, char *argv[], unsigned int version) {
     perror(argv[1]);
     return 1;
   }
-  printf("version,linea,sumandos,largo,letras,soluciones,lectura_s,preparacion_s,busqueda_s\n");
-  linea = 1;
+  printf("version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,bytes_solicitados,asignacion\n");
   estado = 1;
+  linea = 1;
   while (estado == 1) {
-    estado = Medir(archivo, linea, version, imprimir, veces);
+    estado = Medir(archivo, linea, version, veces);
+    if (estado < 0) {
+      fprintf(stderr, "Error procesando la linea %lu.\n", linea);
+    }
     linea = linea + 1;
   }
   fclose(archivo);
   if (fflush(stdout) == EOF || ferror(stdout)) {
-    perror("Salida CSV");
     return 1;
   }
   return estado < 0;

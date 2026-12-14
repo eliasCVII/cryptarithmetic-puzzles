@@ -5,19 +5,19 @@ export LANG=C
 fuentes=$(cd -- "$(dirname -- "$0")" && pwd)
 modo=${1:-ayuda}
 if [[ $modo == ayuda || $# -lt 2 ]]; then
-    echo 'Uso: bash experimentos.sh {tiempos|localidad|perfiles|todo} SALIDA [ENTRADA [REPETICIONES]]'
+    echo 'Uso: bash experimentos.sh {tiempos|localidad|perfiles|nodos|todo} SALIDA [ENTRADA [REPETICIONES]]'
     echo '     bash experimentos.sh generar SALIDA LARGO SUMANDOS'
     exit
 fi
 salida=$2
 limite=1000000000
-variantes=(00 01 02 03 04 05 06 07 08 09)
+variantes=(00 01 02 03 04 05 06)
 primera=0
 veces=${VECES:-1}
 [[ $veces =~ ^[1-9][0-9]*$ ]] || exit 2
 if [[ $modo == localidad ]]; then
-    variantes=(08 09)
-    primera=8
+    variantes=(05 06)
+    primera=5
     modo=tiempos
 fi
 case $modo in
@@ -25,9 +25,9 @@ case $modo in
         [[ $# == 4 ]] || exit 2
         largo=$3; sumandos=$4
         ;;
-    tiempos|perfiles|todo)
+    tiempos|perfiles|nodos|todo)
         [[ $# -le 4 ]] || exit 2
-        entrada=$(realpath -e -- "${3:-$fuentes/puzzles.txt}")
+        entrada=$(realpath -e -- "${3:-$fuentes/publicados.txt}")
         repeticiones=${4:-5}
         [[ $repeticiones =~ ^[1-9][0-9]*$ ]] || exit 2
         ;;
@@ -41,7 +41,7 @@ terminar() {
 }
 trap terminar EXIT
 {
-    date -u; uname -a; gcc --version
+    date -u; uname -a; gcc --version; echo "pila_KiB=$(ulimit -s)"
     awk -F: '/model name/ {print $2; exit}' /proc/cpuinfo
     echo "modo=$modo repeticiones=${repeticiones:-0} veces=$veces versiones=${variantes[*]}"
 } > entorno.txt
@@ -95,18 +95,23 @@ for v in "${variantes[@]}"; do
     done
 done
 
+resolver() (
+    ulimit -v 976562 || exit 1
+    exec "$@"
+)
+
 corridas() {
     local rep i config v o
-    echo 'rep,opt,version,linea,sumandos,largo,letras,soluciones,lectura_s,preparacion_s,busqueda_s' > tiempos.csv
+    echo 'rep,opt,version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,bytes_solicitados,asignacion' > tiempos.csv
     for config in "${configuraciones[@]}"; do
-        "$temporal/$config" entrada.txt "$veces" > /dev/null
+        resolver "$temporal/$config" entrada.txt "$veces" > /dev/null
     done
     local cantidad=${#configuraciones[@]}
     for ((rep=1;rep<=repeticiones;rep++)); do
         for ((i=0;i<cantidad;i++)); do
             config=${configuraciones[((rep-1)*13+i)%cantidad]}
             v=${config%_*}; o=${config#*_O}
-            "$temporal/$config" entrada.txt "$veces" > "$temporal/datos"
+            resolver "$temporal/$config" entrada.txt "$veces" > "$temporal/datos"
             awk -v r="$rep" -v o="$o" 'NR>1 {print r "," o "," $0}' \
                 "$temporal/datos" >> tiempos.csv
         done
@@ -115,21 +120,52 @@ corridas() {
 
 if [[ $modo == tiempos || $modo == todo ]]; then
     corridas
-    awk -v primera="$primera" -v reps="$repeticiones" -f "$fuentes/resumen.awk" tiempos.csv > resumen.csv
+    esperadas=$(awk 'NF {n++} END {print n+0}' entrada.txt)
+    awk -v esperadas="$esperadas" -v primera="$primera" -v reps="$repeticiones" -f "$fuentes/resumen.awk" tiempos.csv > resumen.csv
+    if command -v gnuplot > /dev/null; then
+        gnuplot "$fuentes/graficos.gp"
+    fi
 fi
+if [[ $modo == nodos || $modo == todo ]]; then
+    echo 'version,linea,encontrada,nodos,hojas' > nodos.csv
+    awk '/^  Mostrar\(p, encontrada\)/ {print "  printf(\"%u,%u,\", p->nodos, p->hojas);"} {print}' \
+        "$fuentes/utilidades.h" > "$temporal/utilidades.h"
+    for v in "${variantes[@]}"; do
+        awk '
+            /^struct puzle {/ {print; print "  unsigned int nodos, hojas;"; next}
+            /^int Buscar\(/ {recursivo=1}
+            recursivo && /^$/ {print; margen="  "; contar=1; recursivo=0}
+            /^    if \(entrar\) {/ {print; margen="      "; contar=1}
+            contar {
+                print margen "p->nodos = p->nodos + 1;"
+                print margen "if (nivel == p->cantidad_letras) {"
+                print margen "  p->hojas = p->hojas + 1;"
+                print margen "}"
+                contar=0
+                next
+            }
+            {print}
+        ' "$fuentes/${v}_main.c" > "$temporal/contar.c"
+        gcc -O2 "$temporal/contar.c" -o "$temporal/contar"
+        resolver "$temporal/contar" entrada.txt > "$temporal/datos"
+        awk -F, 'NR>1 {if (NF!=13 || ($5!=">10" && $11<1)) exit 1; print $1 "," $2 "," $6 "," $11 "," $12}' \
+            "$temporal/datos" >> nodos.csv
+    done
+fi
+
 if [[ $modo == perfiles || $modo == todo ]]; then
-    for v in 06 07 08; do
+    for v in 04 05 06; do
         gcc -pg "$fuentes/${v}_main.c" -o "$temporal/perfil$v"
-        "$temporal/perfil$v" entrada.txt "$veces" > /dev/null
+        resolver "$temporal/perfil$v" entrada.txt "$veces" > /dev/null
         gprof "$temporal/perfil$v" > "gprof_$v.txt"
         rm -- gmon.out
     done
-    for v in 08 09; do
+    for v in 05 06; do
         gcc -g "$fuentes/${v}_main.c" -o "$temporal/cache$v"
         valgrind --tool=cachegrind --cachegrind-out-file="cache_$v.out" \
             "$temporal/cache$v" entrada.txt > /dev/null
         cg_annotate --auto=yes "cache_$v.out" > "cache_$v.txt"
-        grep -E 'PrepararColumnas|Verificar|Buscar' \
+        grep -E 'Preparar|Verificar|Buscar|Resolver|Cifra' \
             "cache_$v.txt" > "funciones_$v.txt" || true
     done
 fi
