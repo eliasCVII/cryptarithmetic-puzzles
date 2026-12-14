@@ -6,204 +6,204 @@
  *
  ****************************************************/
 
-#define PRESUPUESTO_BYTES 1000000000UL
+#define MEMORY_LIMIT 1000000000UL
 
-int Dimensionar(FILE *archivo, unsigned int *largo, unsigned int *palabras, unsigned int *maximo) {
-  int caracter;
-  unsigned int actual;
-  long inicio;
+int measure_line(FILE *file, unsigned int *len, unsigned int *words, unsigned int *longest) {
+  int ch;
+  unsigned int current;
+  long start;
 
-  inicio = ftell(archivo);
-  if (inicio < 0) {
+  start = ftell(file);
+  if (start < 0) {
     return -1;
   }
-  *largo = 0;
-  *palabras = 1;
-  *maximo = 0;
-  actual = 0;
-  caracter = fgetc(archivo);
-  while (caracter != EOF && caracter != '\n' && caracter != '\r') {
-    if (*largo >= PRESUPUESTO_BYTES - 1) {
+  *len = 0;
+  *words = 1;
+  *longest = 0;
+  current = 0;
+  ch = fgetc(file);
+  while (ch != EOF && ch != '\n' && ch != '\r') {
+    if (*len >= MEMORY_LIMIT - 1) {
       fprintf(stderr, "La linea excede el presupuesto de memoria.\n");
       return -1;
     }
-    *largo = *largo + 1;
-    if (caracter == '+' || caracter == '=') {
-      *palabras = *palabras + 1;
-      actual = 0;
+    *len = *len + 1;
+    if (ch == '+' || ch == '=') {
+      *words = *words + 1;
+      current = 0;
     } else {
-      actual = actual + 1;
-      if (actual > *maximo) {
-        *maximo = actual;
+      current = current + 1;
+      if (current > *longest) {
+        *longest = current;
       }
     }
-    caracter = fgetc(archivo);
+    ch = fgetc(file);
   }
-  if (ferror(archivo)) {
+  if (ferror(file)) {
     return -1;
   }
-  if (caracter == EOF && *largo == 0) {
+  if (ch == EOF && *len == 0) {
     return 0;
   }
-  if (fseek(archivo, inicio, SEEK_SET) != 0) {
+  if (fseek(file, start, SEEK_SET) != 0) {
     return -1;
   }
   return 1;
 }
 
-char *LeerTexto(FILE *archivo, unsigned int largo) {
-  char *texto;
-  int caracter;
+char *read_text(FILE *file, unsigned int len) {
+  char *text;
+  int ch;
 
-  texto = calloc(largo + 1, sizeof(char));
-  if (texto == NULL) {
+  text = calloc(len + 1, sizeof(char));
+  if (text == NULL) {
     return NULL;
   }
-  if (fread(texto, sizeof(char), largo, archivo) != largo) {
-    free(texto);
+  if (fread(text, sizeof(char), len, file) != len) {
+    free(text);
     return NULL;
   }
-  caracter = fgetc(archivo);
-  if (caracter == '\r') {
-    caracter = fgetc(archivo);
+  ch = fgetc(file);
+  if (ch == '\r') {
+    ch = fgetc(file);
   }
-  if ((caracter != '\n' && caracter != EOF) || ferror(archivo)) {
-    free(texto);
+  if ((ch != '\n' && ch != EOF) || ferror(file)) {
+    free(text);
     return NULL;
   }
-  return texto;
+  return text;
 }
 
-void Mostrar(struct puzle *p, int encontrada) {
+void print_solution(struct puzzle *p, int found) {
   unsigned char i;
 
-  if (!encontrada) {
+  if (!found) {
     printf("-1\n");
     return;
   }
-  for (i = 0; i < p->cantidad_letras; i = i + 1) {
+  for (i = 0; i < p->num_unique; i = i + 1) {
     if (i > 0) {
       printf(" ");
     }
-    printf("%c=%d", p->letras_distintas[i], p->digitos_asignados[i]);
+    printf("%c=%d", p->unique_chars[i], p->assigned_digits[i]);
   }
   printf("\n");
 }
 
-int Medir(FILE *archivo, unsigned long linea, char *version, unsigned int veces) {
-  struct puzle *p;
-  char *texto;
-  unsigned int largo, palabras, maximo, i;
-  unsigned long memoria;
-  clock_t inicio, lectura, listo, fin;
-  int estado, encontrada;
+int measure_case(FILE *file, unsigned long line, char *version, unsigned int repetitions) {
+  struct puzzle *p;
+  char *text;
+  unsigned int len, words, longest, i;
+  unsigned long bytes;
+  clock_t start, read_time, ready, end;
+  int status, found;
 
-  inicio = clock();
-  estado = Dimensionar(archivo, &largo, &palabras, &maximo);
-  if (estado != 1) {
-    return estado;
+  start = clock();
+  status = measure_line(file, &len, &words, &longest);
+  if (status != 1) {
+    return status;
   }
-  p = calloc(1, sizeof(struct puzle));
+  p = calloc(1, sizeof(struct puzzle));
   if (p == NULL) {
     perror("Reserva del puzle");
     return -1;
   }
-  p->cantidad_palabras = palabras;
-  p->largo_maximo = maximo;
-  memoria = MemoriaNecesaria(p, largo);
-  if (memoria > PRESUPUESTO_BYTES) {
+  p->num_words = words;
+  p->max_len = longest;
+  bytes = required_memory(p, len);
+  if (bytes > MEMORY_LIMIT) {
     fprintf(stderr, "La reserva excede el presupuesto de memoria.\n");
     free(p);
     return -1;
   }
-  texto = LeerTexto(archivo, largo);
-  if (texto == NULL) {
+  text = read_text(file, len);
+  if (text == NULL) {
     perror("Lectura o reserva del texto");
     free(p);
     return -1;
   }
-  if (largo == 0) {
-    free(texto);
+  if (len == 0) {
+    free(text);
     free(p);
     return 1;
   }
-  lectura = clock();
-  estado = Preparar(p, texto);
-  if (estado < 0) {
+  read_time = clock();
+  status = prepare_puzzle(p, text);
+  if (status < 0) {
     perror("Reserva de datos");
-    Liberar(p);
-    free(texto);
+    free_puzzle(p);
+    free(text);
     return -1;
   }
   if (strcmp(version, "06") == 0) {
-    free(texto);
-    texto = NULL;
+    free(text);
+    text = NULL;
   }
-  encontrada = 0;
-  listo = clock();
-  if (estado == 1) {
-    for (i = 0; i < veces; i = i + 1) {
-      memset(p->digitos_usados, 0, sizeof(p->digitos_usados));
-      memset(p->digitos_asignados, 0, sizeof(p->digitos_asignados));
-      encontrada = Resolver(p);
+  found = 0;
+  ready = clock();
+  if (status == 1) {
+    for (i = 0; i < repetitions; i = i + 1) {
+      memset(p->used_digits, 0, sizeof(p->used_digits));
+      memset(p->assigned_digits, 0, sizeof(p->assigned_digits));
+      found = solve_puzzle(p);
     }
   }
-  fin = clock();
-  if (inicio == -1 || lectura < inicio || listo < lectura || fin < listo) {
+  end = clock();
+  if (start == -1 || read_time < start || ready < read_time || end < ready) {
     fprintf(stderr, "Error del reloj de CPU.\n");
-    Liberar(p);
-    free(texto);
+    free_puzzle(p);
+    free(text);
     return -1;
   }
-  printf("%s,%lu,%u,%u,", version, linea, palabras - 1, maximo);
-  if (estado == 0) {
+  printf("%s,%lu,%u,%u,", version, line, words - 1, longest);
+  if (status == 0) {
     printf(">10,");
   } else {
-    printf("%d,", p->cantidad_letras);
+    printf("%d,", p->num_unique);
   }
-  printf("%d,%.12f,", encontrada, 1.0 * (lectura - inicio) / CLOCKS_PER_SEC);
-  printf("%.12f,", 1.0 * (listo - lectura) / CLOCKS_PER_SEC);
-  printf("%.12f,%lu,", 1.0 * (fin - listo) / CLOCKS_PER_SEC / veces, memoria);
-  Mostrar(p, encontrada);
-  Liberar(p);
-  free(texto);
+  printf("%d,%.12f,", found, 1.0 * (read_time - start) / CLOCKS_PER_SEC);
+  printf("%.12f,", 1.0 * (ready - read_time) / CLOCKS_PER_SEC);
+  printf("%.12f,%lu,", 1.0 * (end - ready) / CLOCKS_PER_SEC / repetitions, bytes);
+  print_solution(p, found);
+  free_puzzle(p);
+  free(text);
   return 1;
 }
 
-int Ejecutar(int argc, char *argv[], char *version) {
-  FILE *archivo;
-  unsigned long linea, veces;
-  int estado;
+int run(int argc, char *argv[], char *version) {
+  FILE *file;
+  unsigned long line, repetitions;
+  int status;
 
   if (argc < 2 || argc > 3 || sizeof(unsigned long) < 8 || sizeof(unsigned int) < 4) {
     fprintf(stderr, "Uso en Linux de 64 bits: %s archivo [repeticiones]\n", argv[0]);
     return 1;
   }
-  veces = 1;
+  repetitions = 1;
   if (argc == 3) {
-    veces = strtoul(argv[2], NULL, 10);
-    if (veces == 0 || veces > 4294967295UL || strspn(argv[2], "0123456789") != strlen(argv[2])) {
+    repetitions = strtoul(argv[2], NULL, 10);
+    if (repetitions == 0 || repetitions > 4294967295UL || strspn(argv[2], "0123456789") != strlen(argv[2])) {
       return 1;
     }
   }
-  archivo = fopen(argv[1], "rb");
-  if (archivo == NULL) {
+  file = fopen(argv[1], "rb");
+  if (file == NULL) {
     perror(argv[1]);
     return 1;
   }
   printf("version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,bytes_solicitados,asignacion\n");
-  estado = 1;
-  linea = 1;
-  while (estado == 1) {
-    estado = Medir(archivo, linea, version, veces);
-    if (estado < 0) {
-      fprintf(stderr, "Error procesando la linea %lu.\n", linea);
+  status = 1;
+  line = 1;
+  while (status == 1) {
+    status = measure_case(file, line, version, repetitions);
+    if (status < 0) {
+      fprintf(stderr, "Error procesando la linea %lu.\n", line);
     }
-    linea = linea + 1;
+    line = line + 1;
   }
-  fclose(archivo);
+  fclose(file);
   if (fflush(stdout) == EOF || ferror(stdout)) {
     return 1;
   }
-  return estado < 0;
+  return status < 0;
 }

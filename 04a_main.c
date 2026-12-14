@@ -13,169 +13,169 @@
 
 #define BASE 10
 
-struct puzle {
-  char *texto;
-  unsigned int *inicio;
-  unsigned int *largos;
-  unsigned int cantidad_palabras;
-  unsigned int largo_maximo;
-  unsigned char digitos_asignados[BASE];
-  unsigned char digitos_usados[BASE];
-  char letras_distintas[BASE];
-  unsigned char cantidad_letras;
+struct puzzle {
+  char *text;
+  unsigned int *start;
+  unsigned int *word_len;
+  unsigned int num_words;
+  unsigned int max_len;
+  unsigned char assigned_digits[BASE];
+  unsigned char used_digits[BASE];
+  char unique_chars[BASE];
+  unsigned char num_unique;
 };
 
-unsigned long MemoriaNecesaria(struct puzle *p, unsigned int largo) {
-  unsigned long memoria, palabras;
+unsigned long required_memory(struct puzzle *p, unsigned int len) {
+  unsigned long bytes, words;
 
-  palabras = p->cantidad_palabras;
+  words = p->num_words;
 
-  memoria = sizeof(struct puzle) + largo + 1;
-  return memoria + 2 * palabras * sizeof(unsigned int);
+  bytes = sizeof(struct puzzle) + len + 1;
+  return bytes + 2 * words * sizeof(unsigned int);
 }
 
-void Liberar(struct puzle *p) {
-  free(p->inicio);
-  free(p->largos);
+void free_puzzle(struct puzzle *p) {
+  free(p->start);
+  free(p->word_len);
   free(p);
 }
 
-unsigned char RegistrarLetra(struct puzle *p, char letra) {
+unsigned char register_char(struct puzzle *p, char ch) {
   unsigned char i;
 
-  for (i = 0; i < p->cantidad_letras; i = i + 1) {
-    if (p->letras_distintas[i] == letra) {
+  for (i = 0; i < p->num_unique; i = i + 1) {
+    if (p->unique_chars[i] == ch) {
       return i;
     }
   }
   if (i == BASE) {
     return BASE;
   }
-  p->letras_distintas[i] = letra;
-  p->cantidad_letras = i + 1;
+  p->unique_chars[i] = ch;
+  p->num_unique = i + 1;
   return i;
 }
 
-int SepararPalabras(struct puzle *p, char *texto) {
+int split_words(struct puzzle *p, char *text) {
   unsigned int i, j;
 
-  p->texto = texto;
-  p->inicio = calloc(p->cantidad_palabras, sizeof(unsigned int));
-  p->largos = calloc(p->cantidad_palabras, sizeof(unsigned int));
-  if (p->inicio == NULL || p->largos == NULL) {
+  p->text = text;
+  p->start = calloc(p->num_words, sizeof(unsigned int));
+  p->word_len = calloc(p->num_words, sizeof(unsigned int));
+  if (p->start == NULL || p->word_len == NULL) {
     return 0;
   }
   j = 0;
-  for (i = 0; texto[i] != '\0'; i = i + 1) {
-    if (texto[i] == '+' || texto[i] == '=') {
-      p->largos[j] = i - p->inicio[j];
+  for (i = 0; text[i] != '\0'; i = i + 1) {
+    if (text[i] == '+' || text[i] == '=') {
+      p->word_len[j] = i - p->start[j];
       j = j + 1;
-      p->inicio[j] = i + 1;
+      p->start[j] = i + 1;
     }
   }
-  p->largos[j] = i - p->inicio[j];
+  p->word_len[j] = i - p->start[j];
   return 1;
 }
 
-int Preparar(struct puzle *p, char *texto) {
-  unsigned int i, j, posicion;
-  unsigned char indice;
+int prepare_puzzle(struct puzzle *p, char *text) {
+  unsigned int i, j, position;
+  unsigned char idx;
 
-  if (!SepararPalabras(p, texto)) {
+  if (!split_words(p, text)) {
     return -1;
   }
-  for (j = 0; j < p->largo_maximo; j = j + 1) {
-    for (i = 0; i < p->cantidad_palabras; i = i + 1) {
-      if (j < p->largos[i]) {
-        posicion = p->inicio[i] + p->largos[i] - j - 1;
-        indice = RegistrarLetra(p, texto[posicion]);
-        if (indice == BASE) {
+  for (j = 0; j < p->max_len; j = j + 1) {
+    for (i = 0; i < p->num_words; i = i + 1) {
+      if (j < p->word_len[i]) {
+        position = p->start[i] + p->word_len[i] - j - 1;
+        idx = register_char(p, text[position]);
+        if (idx == BASE) {
           return 0;
         }
-        texto[posicion] = indice;
+        text[position] = idx;
       }
     }
   }
   return 1;
 }
 
-int Verificar(struct puzle *p, unsigned char nivel, unsigned int *columna, unsigned int *posicion, unsigned int *suma) {
-  unsigned int i, resultado, largo;
-  unsigned char letra;
+int verify_columns(struct puzzle *p, unsigned char level, unsigned int *column, unsigned int *position, unsigned int *sum) {
+  unsigned int i, result, len;
+  unsigned char ch_idx;
 
-  resultado = p->cantidad_palabras - 1;
-  while (*columna < p->largo_maximo) {
-    for (i = *posicion; i < resultado; i = i + 1) {
-      largo = p->largos[i];
-      if (*columna < largo) {
-        letra = p->texto[p->inicio[i] + largo - *columna - 1];
-        if (letra >= nivel) {
-          *posicion = i;
+  result = p->num_words - 1;
+  while (*column < p->max_len) {
+    for (i = *position; i < result; i = i + 1) {
+      len = p->word_len[i];
+      if (*column < len) {
+        ch_idx = p->text[p->start[i] + len - *column - 1];
+        if (ch_idx >= level) {
+          *position = i;
           return BASE;
         }
-        *suma = *suma + p->digitos_asignados[letra];
+        *sum = *sum + p->assigned_digits[ch_idx];
       }
     }
-    largo = p->largos[resultado];
-    if (*columna < largo) {
-      letra = p->texto[p->inicio[resultado] + largo - *columna - 1];
-      if (letra >= nivel) {
-        *posicion = resultado;
-        return *suma % BASE;
+    len = p->word_len[result];
+    if (*column < len) {
+      ch_idx = p->text[p->start[result] + len - *column - 1];
+      if (ch_idx >= level) {
+        *position = result;
+        return *sum % BASE;
       }
-      if (p->digitos_asignados[letra] != *suma % BASE) {
+      if (p->assigned_digits[ch_idx] != *sum % BASE) {
         return -1;
       }
-    } else if (*suma % BASE != 0) {
+    } else if (*sum % BASE != 0) {
       return -1;
     }
-    *columna = *columna + 1;
-    *posicion = 0;
-    *suma = *suma / BASE;
+    *column = *column + 1;
+    *position = 0;
+    *sum = *sum / BASE;
   }
-  if (*suma != 0) {
+  if (*sum != 0) {
     return -1;
   }
   return BASE;
 }
 
-int Buscar(struct puzle *p, unsigned char nivel, unsigned int columna, unsigned int posicion, unsigned int suma) {
-  unsigned char d, fin;
-  int opcion;
+int backtrack(struct puzzle *p, unsigned char level, unsigned int column, unsigned int position, unsigned int sum) {
+  unsigned char d, end;
+  int option;
 
-  opcion = Verificar(p, nivel, &columna, &posicion, &suma);
-  if (opcion < 0) {
+  option = verify_columns(p, level, &column, &position, &sum);
+  if (option < 0) {
     return 0;
   }
-  if (nivel == p->cantidad_letras) {
+  if (level == p->num_unique) {
     return 1;
   }
   d = 0;
-  fin = BASE;
-  if (opcion < BASE) {
-    d = opcion;
-    fin = d + 1;
+  end = BASE;
+  if (option < BASE) {
+    d = option;
+    end = d + 1;
   }
-  while (d < fin) {
-    if (!p->digitos_usados[d]) {
-      p->digitos_asignados[nivel] = d;
-      p->digitos_usados[d] = 1;
-      if (Buscar(p, nivel + 1, columna, posicion, suma)) {
+  while (d < end) {
+    if (!p->used_digits[d]) {
+      p->assigned_digits[level] = d;
+      p->used_digits[d] = 1;
+      if (backtrack(p, level + 1, column, position, sum)) {
         return 1;
       }
-      p->digitos_usados[d] = 0;
+      p->used_digits[d] = 0;
     }
     d = d + 1;
   }
   return 0;
 }
 
-int Resolver(struct puzle *p) {
-  return Buscar(p, 0, 0, 0, 0);
+int solve_puzzle(struct puzzle *p) {
+  return backtrack(p, 0, 0, 0, 0);
 }
 
 #include "utilidades.h"
 
 int main(int argc, char *argv[]) {
-  return Ejecutar(argc, argv, "04a");
+  return run(argc, argv, "04a");
 }

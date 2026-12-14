@@ -9,14 +9,14 @@ NR==1 {
     print "version,opt,linea,sumandos,largo,encontrada,lectura_s,preparacion_s,busqueda_s,total_s,min_busqueda_s,max_busqueda_s,bytes_solicitados"
     next
 }
-function agregar(k,campo,valor,    i) {
+function insert_value(k,campo,valor,    i) {
     i=cuenta[k]
     while (i>1 && datos[k,campo,i-1]>valor) {
         datos[k,campo,i]=datos[k,campo,i-1]; i--
     }
     datos[k,campo,i]=valor
 }
-function mediana(k,campo,    n) {
+function median(k,campo,    n) {
     n=cuenta[k]
     return (datos[k,campo,int((n+1)/2)]+datos[k,campo,int((n+2)/2)])/2
 }
@@ -42,9 +42,9 @@ function mediana(k,campo,    n) {
         print "Resultados incompatibles en el puzzle " linea > "/dev/stderr"; fallo=1
     }
     encontrada[grupo]=$8; sumandos[linea]=$5; largo[linea]=$6
-    agregar(k,"lectura",$9+0); agregar(k,"preparacion",$10+0)
+    insert_value(k,"lectura",$9+0); insert_value(k,"preparacion",$10+0)
     if ($11==0 && $7!=">10") sin_resolucion++
-    agregar(k,"buscar",$11+0); agregar(k,"total",$9+$10+$11)
+    insert_value(k,"buscar",$11+0); insert_value(k,"total",$9+$10+$11)
 }
 END {
     if (sin_resolucion) print sin_resolucion " búsquedas sin resolución temporal. Aumentar VECES." > "/dev/stderr"
@@ -55,6 +55,6 @@ END {
         v=versiones[j]
         k=v SUBSEP o SUBSEP l
         if (cuenta[k]!=reps) { print "Faltan mediciones" > "/dev/stderr"; exit 1 }
-        printf "%s,%d,%d,%d,%d,%d,%.12f,%.12f,%.12f,%.12f,%.12f,%.12f,%d\n",v,o,l,sumandos[l],largo[l],encontrada[l],mediana(k,"lectura"),mediana(k,"preparacion"),mediana(k,"buscar"),mediana(k,"total"),datos[k,"buscar",1],datos[k,"buscar",reps],bytes[k]
+        printf "%s,%d,%d,%d,%d,%d,%.12f,%.12f,%.12f,%.12f,%.12f,%.12f,%d\n",v,o,l,sumandos[l],largo[l],encontrada[l],median(k,"lectura"),median(k,"preparacion"),median(k,"buscar"),median(k,"total"),datos[k,"buscar",1],datos[k,"buscar",reps],bytes[k]
     }
 }

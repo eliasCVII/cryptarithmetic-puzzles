@@ -25,14 +25,14 @@ Se prueba cada dígito disponible desde 0 hasta 9. La búsqueda termina en la pr
 | 01b_main.c | Parte de 01. Mantiene el orden por palabra y descarta la rama si una columna ya contradice la suma. |
 | 02_main.c | Registra desde unidades, sumandos antes del resultado. Comprueba las columnas en cuanto se conocen sus dígitos. Cambian el orden y la poda juntos. |
 | 03_main.c | Si solo falta el resultado de una columna, prueba únicamente el residuo de la suma. |
-| 04_main.c | Pasa por valor la columna, el término pendiente y la suma parcial a cada hijo. Verificar modifica las copias locales de Buscar. |
-| 04a_main.c | Recorre las columnas con un ciclo en Verificar. Buscar sigue siendo recursiva. |
+| 04_main.c | Pasa por valor la columna, el término pendiente y la suma parcial a cada hijo. verify_columns modifica las copias locales de backtrack. |
+| 04a_main.c | Recorre las columnas con un ciclo en verify_columns. backtrack sigue siendo recursiva. |
 | 05_main.c | Sustituye ambas recursiones por ciclos y guarda el camino activo en una pila de once posiciones, incluida la raíz. |
 | 06_main.c | Conserva el control de 05. Usa una matriz plana con una fila por columna decimal, desde unidades. BASE marca las posiciones vacías. |
 
-Para separar los efectos, comparar 01 con 01a y 01b con 02 para estudiar el orden. Comparar 01 con 01b y 01a con 02 para estudiar la poda. Entre 01a y 01b cambian dos cosas a la vez. En 04 → 04a se elimina la recursión de Verificar y en 04a → 05 la de Buscar. Las etiquetas de versión se leen como texto.
+Para separar los efectos, comparar 01 con 01a y 01b con 02 para estudiar el orden. Comparar 01 con 01b y 01a con 02 para estudiar la poda. Entre 01a y 01b cambian dos cosas a la vez. En 04 → 04a se elimina la recursión de verify_columns y en 04a → 05 la de backtrack. Las etiquetas de versión se leen como texto.
 
-Cada fuente declara su estructura. utilidades.h se incluye antes de main y después de las funciones específicas que invoca. Así se respeta el orden de definición sin prototipos. Preparar devuelve 1 si el caso está listo, 0 si excede diez letras y -1 ante fallo de reserva. En las variantes con poda, Verificar devuelve -1 al rechazar, BASE si no fuerza dígito o un dígito de 0 a 9. Se distingue una hoja válida mediante el nivel.
+Cada fuente declara su estructura. utilidades.h se incluye antes de main y después de las funciones específicas que invoca. Así se respeta el orden de definición sin prototipos. prepare_puzzle devuelve 1 si el caso está listo, 0 si excede diez letras y -1 ante fallo de reserva. En las variantes con poda, verify_columns devuelve -1 al rechazar, BASE si no fuerza dígito o un dígito de 0 a 9. Se distingue una hoja válida mediante el nivel.
 
 ## Entradas
 
