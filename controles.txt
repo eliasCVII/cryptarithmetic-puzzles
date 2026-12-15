@@ -1,9 +1,0 @@
-A+A=A
-A+B=BA
-A+B=AA
-AB+C=D
-A+AA=B
-A+B=C
-A+B+C=D
-A+BCDEFGHIJ=K
-A+A+A+A+A+A+A+A+A+A+A+A+A+A+A+A+A+A+A+A=BC
