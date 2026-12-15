@@ -1,6 +1,6 @@
 BEGIN {
     FS=OFS=","
-    if (lista=="") lista="00 00a 01 01a 01b 02 03 04 04a 05 06"
+    if (lista=="") lista="00 01 02 03 04 05 06 07 08 09 10"
     cantidad=split(lista,versiones," ")
     for (j=1;j<=cantidad;j++) valida[versiones[j]]=1
 }
@@ -32,7 +32,7 @@ function median(k,campo,    n) {
     existe[linea]=1
     if (NF!=13 || $8 !~ /^[01]$/ || ($8==0)!=($13=="-1")) {fallo=1; next}
     bytes[k]=$12
-    orden=(v ~ /^(00a?|01b?)$/ ? 0 : 1) SUBSEP linea
+    orden=(v ~ /^(00|01|02|04)$/ ? 0 : 1) SUBSEP linea
     if ((orden in asignacion) && asignacion[orden]!=$13) {
         print "Cambio de primera solucion en la linea " linea > "/dev/stderr"; fallo=1
     }

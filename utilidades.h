@@ -135,7 +135,7 @@ int measure_case(FILE *file, unsigned long line, char *version, unsigned int rep
     free(text);
     return -1;
   }
-  if (strcmp(version, "06") == 0) {
+  if (strcmp(version, "10") == 0) {
     free(text);
     text = NULL;
   }
@@ -170,38 +170,37 @@ int measure_case(FILE *file, unsigned long line, char *version, unsigned int rep
   return 1;
 }
 
-int run(int argc, char *argv[], char *version) {
-  FILE *file;
+int run(char *version) {
+  char *value;
   unsigned long line, repetitions;
   int status;
 
-  if (argc < 2 || argc > 3 || sizeof(unsigned long) < 8 || sizeof(unsigned int) < 4) {
-    fprintf(stderr, "Uso en Linux de 64 bits: %s archivo [repeticiones]\n", argv[0]);
+  if (sizeof(unsigned long) < 8 || sizeof(unsigned int) != 4) {
     return 1;
   }
   repetitions = 1;
-  if (argc == 3) {
-    repetitions = strtoul(argv[2], NULL, 10);
-    if (repetitions == 0 || repetitions > 4294967295UL || strspn(argv[2], "0123456789") != strlen(argv[2])) {
+  value = getenv("VECES");
+  if (value != NULL) {
+    repetitions = strtoul(value, NULL, 10);
+    if (repetitions == 0 || repetitions > 4294967295UL || strspn(value, "0123456789") != strlen(value)) {
+      fprintf(stderr, "VECES debe ser un entero entre 1 y 4294967295.\n");
       return 1;
     }
   }
-  file = fopen(argv[1], "rb");
-  if (file == NULL) {
-    perror(argv[1]);
+  if (ftell(stdin) < 0) {
+    fprintf(stderr, "Usar un archivo redirigido: ./solver < puzzles.txt\n");
     return 1;
   }
   printf("version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,bytes_solicitados,asignacion\n");
   status = 1;
   line = 1;
   while (status == 1) {
-    status = measure_case(file, line, version, repetitions);
+    status = measure_case(stdin, line, version, repetitions);
     if (status < 0) {
       fprintf(stderr, "Error procesando la linea %lu.\n", line);
     }
     line = line + 1;
   }
-  fclose(file);
   if (fflush(stdout) == EOF || ferror(stdout)) {
     return 1;
   }

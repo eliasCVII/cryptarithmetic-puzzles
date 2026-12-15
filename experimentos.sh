@@ -11,11 +11,11 @@ if [[ $modo == ayuda || $# -lt 2 ]]; then
 fi
 salida=$2
 limite=1000000000
-variantes=(00 00a 01 01a 01b 02 03 04 04a 05 06)
+variantes=(00 01 02 03 04 05 06 07 08 09 10)
 veces=${VECES:-1}
 [[ $veces =~ ^[1-9][0-9]*$ ]] || exit 2
 if [[ $modo == localidad ]]; then
-    variantes=(05 06)
+    variantes=(09 10)
     modo=tiempos
 fi
 case $modo in
@@ -94,22 +94,23 @@ for v in "${variantes[@]}"; do
 done
 
 run_solver() (
-    ulimit -v 976562 || exit 1
-    exec "$@"
+    export VECES=${2:-1}
+    ulimit -v 976560 || exit 1
+    exec "$1" < entrada.txt
 )
 
 run_trials() {
     local rep i config v o
     echo 'rep,opt,version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,bytes_solicitados,asignacion' > tiempos.csv
     for config in "${configuraciones[@]}"; do
-        run_solver "$temporal/$config" entrada.txt "$veces" > /dev/null
+        run_solver "$temporal/$config" "$veces" > /dev/null
     done
     local cantidad=${#configuraciones[@]}
     for ((rep=1;rep<=repeticiones;rep++)); do
         for ((i=0;i<cantidad;i++)); do
             config=${configuraciones[((rep-1)*13+i)%cantidad]}
             v=${config%_*}; o=${config#*_O}
-            run_solver "$temporal/$config" entrada.txt "$veces" > "$temporal/datos"
+            run_solver "$temporal/$config" "$veces" > "$temporal/datos"
             awk -v r="$rep" -v o="$o" 'NR>1 {print r "," o "," $0}' \
                 "$temporal/datos" >> tiempos.csv
         done
@@ -145,23 +146,23 @@ if [[ $modo == nodos || $modo == todo ]]; then
             {print}
         ' "$fuentes/${v}_main.c" > "$temporal/contar.c"
         gcc -O2 "$temporal/contar.c" -o "$temporal/contar"
-        run_solver "$temporal/contar" entrada.txt > "$temporal/datos"
+        run_solver "$temporal/contar" > "$temporal/datos"
         awk -F, 'NR>1 {if (NF!=13 || ($5!=">10" && $11<1)) exit 1; print $1 "," $2 "," $6 "," $11 "," $12}' \
             "$temporal/datos" >> nodos.csv
     done
 fi
 
 if [[ $modo == perfiles || $modo == todo ]]; then
-    for v in 04 04a 05 06; do
+    for v in 07 08 09 10; do
         gcc -pg "$fuentes/${v}_main.c" -o "$temporal/perfil$v"
-        run_solver "$temporal/perfil$v" entrada.txt "$veces" > /dev/null
+        run_solver "$temporal/perfil$v" "$veces" > /dev/null
         gprof "$temporal/perfil$v" > "gprof_$v.txt"
         rm -- gmon.out
     done
-    for v in 05 06; do
+    for v in 09 10; do
         gcc -g "$fuentes/${v}_main.c" -o "$temporal/cache$v"
         valgrind --tool=cachegrind --cachegrind-out-file="cache_$v.out" \
-            "$temporal/cache$v" entrada.txt > /dev/null
+            "$temporal/cache$v" < entrada.txt > /dev/null
         cg_annotate --auto=yes "cache_$v.out" > "cache_$v.txt"
         grep -E 'prepare_puzzle|verify_columns|backtrack|solve_puzzle|get_char_index' \
             "cache_$v.txt" > "funciones_$v.txt" || true

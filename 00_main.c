@@ -14,7 +14,8 @@
 #define BASE 10
 
 struct puzzle {
-  char **words;
+  char *text;
+  unsigned int *start;
   unsigned int num_words;
   unsigned int max_len;
   unsigned char assigned_digits[BASE];
@@ -29,11 +30,11 @@ unsigned long required_memory(struct puzzle *p, unsigned int len) {
   words = p->num_words;
 
   bytes = sizeof(struct puzzle) + len + 1;
-  return bytes + words * sizeof(char *);
+  return bytes + words * sizeof(unsigned int);
 }
 
 void free_puzzle(struct puzzle *p) {
-  free(p->words);
+  free(p->start);
   free(p);
 }
 
@@ -56,17 +57,17 @@ unsigned char register_char(struct puzzle *p, char ch) {
 int split_words(struct puzzle *p, char *text) {
   unsigned int i, j;
 
-  p->words = calloc(p->num_words, sizeof(char *));
-  if (p->words == NULL) {
+  p->start = calloc(p->num_words, sizeof(unsigned int));
+  if (p->start == NULL) {
     return 0;
   }
   j = 0;
-  p->words[0] = text;
+  p->text = text;
   for (i = 0; text[i] != '\0'; i = i + 1) {
     if (text[i] == '+' || text[i] == '=') {
       text[i] = '\0';
       j = j + 1;
-      p->words[j] = text + i + 1;
+      p->start[j] = i + 1;
     }
   }
   return 1;
@@ -79,8 +80,8 @@ int prepare_puzzle(struct puzzle *p, char *text) {
     return -1;
   }
   for (i = 0; i < p->num_words; i = i + 1) {
-    for (j = 0; p->words[i][j] != '\0'; j = j + 1) {
-      if (register_char(p, p->words[i][j]) == BASE) {
+    for (j = 0; p->text[p->start[i] + j] != '\0'; j = j + 1) {
+      if (register_char(p, p->text[p->start[i] + j]) == BASE) {
         return 0;
       }
     }
@@ -110,16 +111,16 @@ int verify_columns(struct puzzle *p, unsigned int column, unsigned int carry) {
   sum = carry;
   result = p->num_words - 1;
   for (i = 0; i < result; i = i + 1) {
-    len = strlen(p->words[i]);
+    len = strlen(p->text + p->start[i]);
     if (column < len) {
-      ch = p->words[i][len - column - 1];
+      ch = p->text[p->start[i] + len - column - 1];
       sum = sum + char_to_digit(p, ch);
     }
   }
   expected = 0;
-  len = strlen(p->words[result]);
+  len = strlen(p->text + p->start[result]);
   if (column < len) {
-    ch = p->words[result][len - column - 1];
+    ch = p->text[p->start[result] + len - column - 1];
     expected = char_to_digit(p, ch);
   }
   if (sum % BASE != expected) {
@@ -153,6 +154,6 @@ int solve_puzzle(struct puzzle *p) {
 
 #include "utilidades.h"
 
-int main(int argc, char *argv[]) {
-  return run(argc, argv, "00");
+int main(void) {
+  return run("00");
 }

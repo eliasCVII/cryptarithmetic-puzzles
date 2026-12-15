@@ -1,6 +1,6 @@
 /*****************************************************
  *
- * 01_main.c : Indices y largos por palabra
+ * 01_main.c : Inicios y largos sin reemplazar letras
  *
  * Programmers: E. Contreras V. y N. Diaz G.
  *
@@ -91,16 +91,26 @@ int prepare_puzzle(struct puzzle *p, char *text) {
       if (idx == BASE) {
         return 0;
       }
-      text[position] = idx;
     }
   }
   return 1;
 }
 
+unsigned char char_to_digit(struct puzzle *p, char ch) {
+  unsigned char i;
+
+  for (i = 0; i < p->num_unique; i = i + 1) {
+    if (p->unique_chars[i] == ch) {
+      return p->assigned_digits[i];
+    }
+  }
+  return BASE;
+}
+
 int verify_columns(struct puzzle *p, unsigned int column, unsigned int carry) {
   unsigned int i, len, result, sum;
   unsigned char expected;
-  unsigned char ch_idx;
+  char ch;
 
   if (column == p->max_len) {
     return carry == 0;
@@ -110,15 +120,15 @@ int verify_columns(struct puzzle *p, unsigned int column, unsigned int carry) {
   for (i = 0; i < result; i = i + 1) {
     len = p->word_len[i];
     if (column < len) {
-      ch_idx = p->text[p->start[i] + len - column - 1];
-      sum = sum + p->assigned_digits[ch_idx];
+      ch = p->text[p->start[i] + len - column - 1];
+      sum = sum + char_to_digit(p, ch);
     }
   }
   expected = 0;
   len = p->word_len[result];
   if (column < len) {
-    ch_idx = p->text[p->start[result] + len - column - 1];
-    expected = p->assigned_digits[ch_idx];
+    ch = p->text[p->start[result] + len - column - 1];
+    expected = char_to_digit(p, ch);
   }
   if (sum % BASE != expected) {
     return 0;
@@ -151,6 +161,6 @@ int solve_puzzle(struct puzzle *p) {
 
 #include "utilidades.h"
 
-int main(int argc, char *argv[]) {
-  return run(argc, argv, "01");
+int main(void) {
+  return run("01");
 }

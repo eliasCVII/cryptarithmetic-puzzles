@@ -10,7 +10,6 @@
  *
  ****************************************************/
 
-#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,7 +20,8 @@
 #define PUZ_SIZE 16
 
 struct puzzle {
-  char *words[PUZ_SIZE];
+  char *text;
+  unsigned int start[PUZ_SIZE];
   unsigned char num_words;
 
   unsigned char present[ALPHABET_SIZE];
@@ -31,19 +31,25 @@ struct puzzle {
   unsigned char num_present;
 };
 
-int parse(char *p, char *buff[]) {
+int parse(struct puzzle *puz) {
+  char *p;
   int len, in_word;
+
+  p = puz->text;
 
   len = 0;
   in_word = 0;
   while (*p) {
-    if (isspace(*p) || *p == '+' || *p == '=') {
+    if (strchr(" \t\r\n\v\f", *p) != NULL || *p == '+' || *p == '=') {
       *p = '\0';
       p = p + 1;
       in_word = 0;
-    } else if (isalnum(*p)) {
+    } else if ((*p >= 'A' && *p <= 'Z')) {
       if (!in_word) {
-        buff[len] = p;
+        if (len == PUZ_SIZE) {
+          return 0;
+        }
+        puz->start[len] = p - puz->text;
         len = len + 1;
         in_word = 1;
       }
@@ -52,7 +58,6 @@ int parse(char *p, char *buff[]) {
       return 0;
     }
   }
-  buff[len] = NULL;
   return len;
 }
 
@@ -70,8 +75,8 @@ int mark_present_chars(struct puzzle *puz) {
     puz->used_digits[i] = 0;
   }
   for (i = 0; i < puz->num_words; i = i + 1) {
-    for (j = 0; puz->words[i][j] != '\0'; j = j + 1) {
-      ch = puz->words[i][j];
+    for (j = 0; (puz->text + puz->start[i])[j] != '\0'; j = j + 1) {
+      ch = (puz->text + puz->start[i])[j];
       if (ch >= 'a' && ch <= 'z') {
         idx = ch - 'a';
       } else if (ch >= 'A' && ch <= 'Z') {
@@ -122,17 +127,17 @@ unsigned long search(struct puzzle *puz, unsigned char ind, int print,
   if (ind == ALPHABET_SIZE) {
     // Una palabra de mas de una letra no puede empezar con 0
     for (i = 0; i < puz->num_words; i = i + 1) {
-      if (puz->words[i][1] != '\0' &&
-          char_to_digit(puz->words[i][0], puz) == 0) {
+      if ((puz->text + puz->start[i])[1] != '\0' &&
+          char_to_digit((puz->text + puz->start[i])[0], puz) == 0) {
         return 0;
       }
     }
     // La suma de los sumandos debe ser igual a la ultima palabra
     sum = 0;
-    for (i = 0; i < puz->num_words - 1; i = i + 1) {
-      sum = sum + word_to_number(puz->words[i], puz);
+    for (i = 0; i + 1 < puz->num_words; i = i + 1) {
+      sum = sum + word_to_number((puz->text + puz->start[i]), puz);
     }
-    if (sum != word_to_number(puz->words[puz->num_words - 1], puz)) {
+    if (sum != word_to_number((puz->text + puz->start[puz->num_words - 1]), puz)) {
       return 0;
     }
     // Es solucion
@@ -185,23 +190,64 @@ void bench(struct puzzle *puz, int print, int first) {
   printf("%f s (%.2f us)\n", sec, us);
 }
 
-int main(int argc, char *argv[]) {
+/* Adaptacion de entrada. MODE=first ./referencia < puzzles.txt */
+int main(void) {
   struct puzzle *puz;
-  int print, first;
+  char *mode;
+  int print, first, ch;
+  long start, len;
 
-  puz = calloc(1, sizeof(struct puzzle));
-  if (argc < 3) {
-    printf("Usage: %s <PUZZLE> <first, all, count>\n", argv[0]);
+  mode = getenv("MODE");
+  if (mode == NULL) {
+    mode = "first";
+  }
+  if (strcmp(mode, "first") && strcmp(mode, "count") && strcmp(mode, "all")) {
     return 1;
   }
-  puz->num_words = parse(argv[1], puz->words);
-  if (puz->num_words < 2 || mark_present_chars(puz) < 0) {
-    printf("error: puzle invalido\n");
+  print = strcmp(mode, "count") != 0;
+  first = strcmp(mode, "first") == 0;
+  start = ftell(stdin);
+  if (start < 0) {
     return 1;
   }
-  print = strcmp(argv[2], "count") != 0;
-  first = strcmp(argv[2], "first") == 0;
-  bench(puz, print, first);
-  free(puz);
-  return 0;
+  ch = fgetc(stdin);
+  while (ch != EOF) {
+    len = 0;
+    while (ch != EOF && ch != '\n') {
+      len = len + 1;
+      ch = fgetc(stdin);
+    }
+    if (len > 0) {
+      if (len >= 1000000000L || fseek(stdin, start, SEEK_SET) != 0) {
+        return 1;
+      }
+      puz = calloc(1, sizeof(struct puzzle));
+      if (puz == NULL) {
+        return 1;
+      }
+      puz->text = calloc(len + 1, sizeof(char));
+      if (puz->text == NULL || fread(puz->text, 1, len, stdin) != (size_t)len) {
+        free(puz->text);
+        free(puz);
+        return 1;
+      }
+      ch = fgetc(stdin);
+      puz->num_words = parse(puz);
+      if (puz->num_words < 2 || mark_present_chars(puz) < 0) {
+        free(puz->text);
+        free(puz);
+        fprintf(stderr, "Puzle invalido para la referencia.\n");
+        return 1;
+      }
+      bench(puz, print, first);
+      free(puz->text);
+      free(puz);
+    }
+    start = ftell(stdin);
+    if (start < 0) {
+      return 1;
+    }
+    ch = fgetc(stdin);
+  }
+  return ferror(stdin) != 0;
 }

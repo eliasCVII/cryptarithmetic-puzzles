@@ -7,7 +7,7 @@ set grid ytics
 set yrange [0:*]
 set xtics autofreq
 stats "resumen.csv" every ::1 using (strcol(1) eq "00" ? 1 : 0) nooutput
-versiones = STATS_max > 0 ? "00 00a 01 01a 01b 02 03 04 04a 05 06" : "05 06"
+versiones = STATS_max > 0 ? "00 01 02 03 04 05 06 07 08 09 10" : "09 10"
 stats "resumen.csv" using 3 nooutput
 ultima = STATS_max
 

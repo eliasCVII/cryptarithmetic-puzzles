@@ -1,6 +1,6 @@
 /*****************************************************
  *
- * 05_main.c : Busqueda y verificacion iterativas
+ * 05_main.c : Orden por columnas y poda parcial
  *
  * Programmers: E. Contreras V. y N. Diaz G.
  *
@@ -23,14 +23,6 @@ struct puzzle {
   unsigned char used_digits[BASE];
   char unique_chars[BASE];
   unsigned char num_unique;
-};
-
-struct stack {
-  unsigned int column[BASE + 1];
-  unsigned int position[BASE + 1];
-  unsigned int sum[BASE + 1];
-  unsigned char next_digit[BASE + 1];
-  unsigned char end[BASE + 1];
 };
 
 unsigned long required_memory(struct puzzle *p, unsigned int len) {
@@ -107,111 +99,72 @@ int prepare_puzzle(struct puzzle *p, char *text) {
   return 1;
 }
 
-unsigned char get_char_index(struct puzzle *p, unsigned int column, unsigned int word) {
-  if (column >= p->word_len[word]) {
-    return BASE;
-  }
-  return p->text[p->start[word] + p->word_len[word] - column - 1];
-}
-
-int verify_columns(struct puzzle *p, struct stack *stack, unsigned char level) {
-  unsigned int column, start, sum, i, result;
+int verify_columns(struct puzzle *p, unsigned char level, unsigned int column, unsigned int sum) {
+  unsigned int i, result, len;
   unsigned char ch_idx;
 
-  column = stack->column[level];
-  start = stack->position[level];
-  sum = stack->sum[level];
-  result = p->num_words - 1;
-  while (column < p->max_len) {
-    for (i = start; i < result; i = i + 1) {
-      ch_idx = get_char_index(p, column, i);
-      if (ch_idx != BASE) {
-        if (ch_idx >= level) {
-          stack->column[level + 1] = column;
-          stack->position[level + 1] = i;
-          stack->sum[level + 1] = sum;
-          return BASE;
-        }
-        sum = sum + p->assigned_digits[ch_idx];
-      }
+  if (column == p->max_len) {
+    if (sum != 0) {
+      return -1;
     }
-    ch_idx = get_char_index(p, column, result);
-    if (ch_idx == BASE) {
-      if (sum % BASE != 0) {
-        return -1;
-      }
-    } else {
-      if (ch_idx >= level) {
-        stack->column[level + 1] = column;
-        stack->position[level + 1] = result;
-        stack->sum[level + 1] = sum;
-        return sum % BASE;
-      }
-      if (p->assigned_digits[ch_idx] != sum % BASE) {
-        return -1;
-      }
-    }
-    column = column + 1;
-    sum = sum / BASE;
-    start = 0;
+    return BASE;
   }
-  if (sum != 0) {
+  result = p->num_words - 1;
+  for (i = 0; i < result; i = i + 1) {
+    len = p->word_len[i];
+    if (column < len) {
+      ch_idx = p->text[p->start[i] + len - column - 1];
+      if (ch_idx >= level) {
+        return BASE;
+      }
+      sum = sum + p->assigned_digits[ch_idx];
+    }
+  }
+  len = p->word_len[result];
+  if (column < len) {
+    ch_idx = p->text[p->start[result] + len - column - 1];
+    if (ch_idx >= level) {
+      return BASE;
+    }
+    if (p->assigned_digits[ch_idx] != sum % BASE) {
+      return -1;
+    }
+  } else if (sum % BASE != 0) {
     return -1;
   }
-  return BASE;
+  return verify_columns(p, level, column + 1, sum / BASE);
+}
+
+int backtrack(struct puzzle *p, unsigned char level) {
+  unsigned char d;
+  int option;
+
+  option = verify_columns(p, level, 0, 0);
+  if (option < 0) {
+    return 0;
+  }
+  if (level == p->num_unique) {
+    return 1;
+  }
+  for (d = 0; d < BASE; d = d + 1) {
+    if (!p->used_digits[d]) {
+      p->assigned_digits[level] = d;
+      p->used_digits[d] = 1;
+      if (backtrack(p, level + 1)) {
+        return 1;
+      }
+      p->used_digits[d] = 0;
+    }
+  }
+  return 0;
 }
 
 int solve_puzzle(struct puzzle *p) {
-  struct stack stack;
-  unsigned char level, d;
-  int entering, option;
-
-  level = 0;
-  stack.column[0] = 0;
-  stack.position[0] = 0;
-  stack.sum[0] = 0;
-  entering = 1;
-  while (1) {
-    if (entering) {
-      option = verify_columns(p, &stack, level);
-      stack.next_digit[level] = 0;
-      stack.end[level] = 0;
-      if (option >= 0) {
-        if (level == p->num_unique) {
-          return 1;
-        }
-        if (option < BASE) {
-          stack.next_digit[level] = option;
-          stack.end[level] = option + 1;
-        } else {
-          stack.end[level] = BASE;
-        }
-      }
-    }
-    d = stack.next_digit[level];
-    while (d < stack.end[level] && p->used_digits[d]) {
-      d = d + 1;
-    }
-    if (d < stack.end[level]) {
-      stack.next_digit[level] = d + 1;
-      p->assigned_digits[level] = d;
-      p->used_digits[d] = 1;
-      level = level + 1;
-      entering = 1;
-    } else {
-      if (level == 0) {
-        return 0;
-      }
-      level = level - 1;
-      d = p->assigned_digits[level];
-      p->used_digits[d] = 0;
-      entering = 0;
-    }
-  }
+  return backtrack(p, 0);
 }
 
 #include "utilidades.h"
 
-int main(int argc, char *argv[]) {
-  return run(argc, argv, "05");
+int main(void) {
+  return run("05");
 }

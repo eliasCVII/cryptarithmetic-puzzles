@@ -5,12 +5,15 @@ if [ "$#" -ne 5 ]; then
     echo "Uso: bash memoria.sh VERSION DIRECTORIO SUMANDOS INFERIOR SUPERIOR" >&2
     exit 1
 fi
+cap=${KIB:-976560}
+[[ $cap =~ ^[1-9][0-9]{3,5}$ && ${PASO:-1} =~ ^[1-9][0-9]{0,7}$ ]] || exit 1
+(( cap <= 976560 )) || exit 1
 version=$1
 salida=$2
 m=$3
 menor=$4
 mayor=$5
-[[ $version =~ ^(0[0-6]|00a|01[ab]|04a)$ ]] || exit 1
+[[ $version =~ ^(0[0-9]|10)$ ]] || exit 1
 for valor in "$m" "$menor" "$mayor"; do
     [[ $valor =~ ^[1-9][0-9]{0,8}$ ]] || exit 1
 done
@@ -42,7 +45,7 @@ test_case() {
         }
         print ""
     }' > caso.txt || exit 2
-    if (ulimit -v 976562 && exec /usr/bin/time -f %M -o rss.txt ./solver caso.txt) > datos.csv 2> error.txt; then
+    if (export VECES=1 && ulimit -v "$cap" && exec /usr/bin/time -f %M -o rss.txt ./solver < caso.txt) > datos.csv 2> error.txt; then
         awk -F, 'NR==2 && $6==1 && $11=="A=0" {ok=1} END {exit !(ok && NR==2)}' datos.csv || exit 2
         record_case "$largo" resuelto "$(cat rss.txt)"
         return 0
@@ -59,7 +62,7 @@ if test_case "$mayor"; then
     echo "Tambien cabe el limite superior. Amplia el intervalo." >&2
     exit 1
 fi
-while (( mayor - menor > 1 )); do
+while (( mayor - menor > ${PASO:-1} )); do
     medio=$(((menor+mayor)/2))
     if test_case "$medio"; then
         menor=$medio
@@ -67,4 +70,4 @@ while (( mayor - menor > 1 )); do
         mayor=$medio
     fi
 done
-echo "Mayor largo resuelto $menor. Primer rechazo $mayor." | tee frontera.txt
+echo "Mayor largo observado $menor. Menor rechazo observado $mayor." | tee frontera.txt
