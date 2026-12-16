@@ -151,7 +151,9 @@ int main(int argc, char *argv[]) {
   int valid, found;
   clock_t start, read_time, ready, end;
 
-  (void)argc;
+  if (argc != 2) {
+    return 1;
+  }
   file = fopen(argv[1], "r");
   printf("version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,bytes_solicitados,asignacion\n");
   line = 0;

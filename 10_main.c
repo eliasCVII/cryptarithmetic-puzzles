@@ -58,17 +58,18 @@ unsigned char register_char(struct puzzle *p, char ch) {
 
 int prepare_puzzle(struct puzzle *p, char *text) {
   unsigned int i, j, start, word, len;
-  size_t position, cells;
+  unsigned long position, cells, words;
   unsigned char idx;
 
-  cells = (size_t)p->num_words * p->max_len;
+  words = p->num_words;
+  cells = words * p->max_len;
   start = 0;
   word = 0;
   len = strlen(text);
   for (i = 0; i <= len; i = i + 1) {
     if (text[i] == '+' || text[i] == '=' || text[i] == '\0') {
       for (j = 0; j < i - start; j = j + 1) {
-        position = (size_t)j * p->num_words + word;
+        position = j * words + word;
         p->matrix[position] = text[i - j - 1];
       }
       word = word + 1;
@@ -89,8 +90,8 @@ int prepare_puzzle(struct puzzle *p, char *text) {
   return 1;
 }
 
-unsigned char get_char_index(struct puzzle *p, unsigned int column, unsigned int word) {
-  return p->matrix[(size_t)column * p->num_words + word];
+unsigned char get_char_index(struct puzzle *p, unsigned long column, unsigned int word) {
+  return p->matrix[column * p->num_words + word];
 }
 
 int verify_columns(struct puzzle *p, struct stack *stack, unsigned char level) {
@@ -200,7 +201,9 @@ int main(int argc, char *argv[]) {
   int valid, found;
   clock_t start, read_time, ready, end;
 
-  (void)argc;
+  if (argc != 2) {
+    return 1;
+  }
   file = fopen(argv[1], "r");
   printf("version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,bytes_solicitados,asignacion\n");
   line = 0;
