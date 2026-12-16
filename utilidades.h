@@ -9,7 +9,6 @@
 int measure_line(FILE *file, unsigned int *len, unsigned int *words, unsigned int *longest) {
   long start;
   unsigned int current;
-  const unsigned int max_uint = (unsigned int)-1;
   int ch;
 
   start = ftell(file);
@@ -17,23 +16,13 @@ int measure_line(FILE *file, unsigned int *len, unsigned int *words, unsigned in
   if (ch == EOF) {
     return 0;
   }
-  if (start < 0) {
-    return -1;
-  }
   *len = 0;
   *words = 1;
   *longest = 0;
   current = 0;
   while (ch != EOF && ch != '\n' && ch != '\r') {
-    if (*len == max_uint - 1) {
-      return -1;
-    }
     *len = *len + 1;
     if (ch == '+' || ch == '=') {
-      /* La suma de una columna y su acarreo deben caber en unsigned int. */
-      if (*words > max_uint / BASE) {
-        return -1;
-      }
       *words = *words + 1;
       current = 0;
     } else {
@@ -44,30 +33,16 @@ int measure_line(FILE *file, unsigned int *len, unsigned int *words, unsigned in
     }
     ch = fgetc(file);
   }
-  if (*len == 0) {
-    if (ch == '\r' && fgetc(file) != '\n') {
-      return -1;
-    }
-    return 1;
-  }
-  if (fseek(file, start, SEEK_SET) != 0) {
-    return -1;
-  }
+  fseek(file, start, SEEK_SET);
   return 1;
 }
 
-int read_text(FILE *file, char *text, unsigned int len) {
-  int ch;
-
-  if (fread(text, sizeof(char), len, file) != len) {
-    return 0;
-  }
+void read_text(FILE *file, char *text, unsigned int len) {
+  len = fread(text, sizeof(char), len, file);
   text[len] = '\0';
-  ch = fgetc(file);
-  if (ch == '\r') {
-    ch = fgetc(file);
+  if (fgetc(file) == '\r') {
+    fgetc(file);
   }
-  return ch == '\n' || ch == EOF;
 }
 
 void print_solution(struct puzzle *p, int found) {

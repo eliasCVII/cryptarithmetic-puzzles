@@ -155,63 +155,33 @@ int main(int argc, char *argv[]) {
   char *text;
   unsigned int len, words, longest;
   unsigned long line, bytes;
-  int status, valid, found;
+  int valid, found;
   clock_t start, read_time, ready, end;
 
-  if (argc != 2) {
-    printf("Uso: %s archivo.txt\n", argv[0]);
-    return 1;
-  }
+  (void)argc;
   file = fopen(argv[1], "r");
-  if (file == NULL) {
-    printf("No se pudo abrir %s\n", argv[1]);
-    return 1;
-  }
-
   printf("version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,bytes_solicitados,asignacion\n");
   line = 0;
   while (1) {
     start = clock();
-    status = measure_line(file, &len, &words, &longest);
-    if (status == 0) {
+    if (!measure_line(file, &len, &words, &longest)) {
       break;
     }
-    if (status < 0) {
-      fclose(file);
-      return 1;
-    }
     line = line + 1;
+    text = calloc(len + 1, sizeof(char));
+    read_text(file, text, len);
     if (len == 0) {
+      free(text);
       continue;
     }
-
     p = calloc(1, sizeof(struct puzzle));
-    if (p == NULL) {
-      fclose(file);
-      return 1;
-    }
     p->num_words = words;
     p->max_len = longest;
-    text = calloc(len + 1, sizeof(char));
-    if (text == NULL || !read_text(file, text, len)) {
-      free(text);
-      free(p);
-      fclose(file);
-      return 1;
-    }
     bytes = required_memory(p, len);
     read_time = clock();
 
     p->start = calloc(words, sizeof(unsigned int));
     p->word_len = calloc(words, sizeof(unsigned int));
-    if (p->start == NULL || p->word_len == NULL) {
-      free(p->start);
-      free(p->word_len);
-      free(text);
-      free(p);
-      fclose(file);
-      return 1;
-    }
     valid = prepare_puzzle(p, text);
     ready = clock();
 
