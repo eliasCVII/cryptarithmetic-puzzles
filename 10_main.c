@@ -31,6 +31,8 @@ struct stack {
   unsigned char end[BASE + 1];
 };
 
+unsigned long nodes; // nodos visitados por la busqueda
+
 unsigned long required_memory(struct puzzle *p, unsigned int len) {
   unsigned long bytes, words;
 
@@ -48,15 +50,12 @@ unsigned char register_char(struct puzzle *p, char ch) {
       return i;
     }
   }
-  if (i == BASE) {
-    return BASE;
-  }
   p->unique_chars[i] = ch;
   p->num_unique = i + 1;
   return i;
 }
 
-int prepare_puzzle(struct puzzle *p, char *text) {
+void prepare_puzzle(struct puzzle *p, char *text) {
   unsigned int i, j, start, word, len;
   unsigned long position, cells, words;
   unsigned char idx;
@@ -81,13 +80,9 @@ int prepare_puzzle(struct puzzle *p, char *text) {
       p->matrix[position] = BASE;
     } else {
       idx = register_char(p, p->matrix[position]);
-      if (idx == BASE) {
-        return 0;
-      }
       p->matrix[position] = idx;
     }
   }
-  return 1;
 }
 
 unsigned char get_char_index(struct puzzle *p, unsigned long column, unsigned int word) {
@@ -153,6 +148,7 @@ int solve_puzzle(struct puzzle *p) {
   entering = 1;
   while (1) {
     if (entering) {
+      nodes = nodes + 1;
       option = verify_columns(p, &stack, level);
       stack.next_digit[level] = 0;
       stack.end[level] = 0;
@@ -198,14 +194,19 @@ int main(int argc, char *argv[]) {
   char *text;
   unsigned int len, words, longest;
   unsigned long line, bytes;
-  int valid, found;
+  int found;
   clock_t start, read_time, ready, end;
 
   if (argc != 2) {
+    printf("Uso: %s archivo.txt\n", argv[0]);
     return 1;
   }
   file = fopen(argv[1], "r");
-  printf("version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,bytes_solicitados,asignacion\n");
+  if (file == NULL) {
+    printf("No se pudo abrir %s\n", argv[1]);
+    return 1;
+  }
+  printf("version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,nodos,bytes_solicitados,asignacion\n");
   line = 0;
   while (1) {
     start = clock();
@@ -215,10 +216,6 @@ int main(int argc, char *argv[]) {
     line = line + 1;
     text = calloc(len + 1, sizeof(char));
     read_text(file, text, len);
-    if (len == 0) {
-      free(text);
-      continue;
-    }
     p = calloc(1, sizeof(struct puzzle));
     p->num_words = words;
     p->max_len = longest;
@@ -226,18 +223,16 @@ int main(int argc, char *argv[]) {
     read_time = clock();
 
     p->matrix = calloc(words, longest);
-    valid = prepare_puzzle(p, text);
+    prepare_puzzle(p, text);
     free(text);
     ready = clock();
 
-    found = 0;
-    if (valid) {
-      found = solve_puzzle(p);
-    }
+    nodes = 0;
+    found = solve_puzzle(p);
     end = clock();
 
     printf("10,%lu,%u,%u,", line, words - 1, longest);
-    print_result(p, found, valid, bytes, read_time - start, ready - read_time, end - ready);
+    print_result(p, found, bytes, read_time - start, ready - read_time, end - ready);
 
     free(p->matrix);
     free(p);
