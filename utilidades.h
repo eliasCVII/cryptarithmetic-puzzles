@@ -86,6 +86,21 @@ void print_solution(struct puzzle *p, int found) {
   printf("\n");
 }
 
+void print_time(clock_t ticks) {
+  unsigned long seconds, fraction;
+  int i;
+
+  seconds = ticks / CLOCKS_PER_SEC;
+  fraction = ticks % CLOCKS_PER_SEC;
+  printf("%lu.", seconds);
+  for (i = 0; i < 12; i = i + 1) {
+    fraction = fraction * 10;
+    printf("%lu", fraction / CLOCKS_PER_SEC);
+    fraction = fraction % CLOCKS_PER_SEC;
+  }
+  printf(",");
+}
+
 void print_result(struct puzzle *p, int found, int valid, unsigned long bytes,
                   clock_t reading, clock_t preparation, clock_t search) {
   if (valid) {
@@ -93,8 +108,10 @@ void print_result(struct puzzle *p, int found, int valid, unsigned long bytes,
   } else {
     printf(">10,");
   }
-  printf("%d,%.12f,", found, (double)reading / CLOCKS_PER_SEC);
-  printf("%.12f,", (double)preparation / CLOCKS_PER_SEC);
-  printf("%.12f,%lu,", (double)search / CLOCKS_PER_SEC, bytes);
+  printf("%d,", found);
+  print_time(reading);
+  print_time(preparation);
+  print_time(search);
+  printf("%lu,", bytes);
   print_solution(p, found);
 }
