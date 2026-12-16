@@ -34,12 +34,6 @@ unsigned long required_memory(struct puzzle *p, unsigned int len) {
   return bytes + 2 * words * sizeof(unsigned int);
 }
 
-void free_puzzle(struct puzzle *p) {
-  free(p->start);
-  free(p->word_len);
-  free(p);
-}
-
 unsigned char register_char(struct puzzle *p, char ch) {
   unsigned char i;
 
@@ -56,15 +50,10 @@ unsigned char register_char(struct puzzle *p, char ch) {
   return i;
 }
 
-int split_words(struct puzzle *p, char *text) {
+void split_words(struct puzzle *p, char *text) {
   unsigned int i, j;
 
   p->text = text;
-  p->start = calloc(p->num_words, sizeof(unsigned int));
-  p->word_len = calloc(p->num_words, sizeof(unsigned int));
-  if (p->start == NULL || p->word_len == NULL) {
-    return 0;
-  }
   j = 0;
   for (i = 0; text[i] != '\0'; i = i + 1) {
     if (text[i] == '+' || text[i] == '=') {
@@ -74,16 +63,13 @@ int split_words(struct puzzle *p, char *text) {
     }
   }
   p->word_len[j] = i - p->start[j];
-  return 1;
 }
 
 int prepare_puzzle(struct puzzle *p, char *text) {
   unsigned int i, j, position;
   unsigned char idx;
 
-  if (!split_words(p, text)) {
-    return -1;
-  }
+  split_words(p, text);
   for (i = 0; i < p->num_words; i = i + 1) {
     for (j = 0; j < p->word_len[i]; j = j + 1) {
       position = p->start[i] + j;
@@ -161,6 +147,86 @@ int solve_puzzle(struct puzzle *p) {
 
 #include "utilidades.h"
 
-int main(void) {
-  return run("01");
+int main(int argc, char *argv[]) {
+  FILE *file;
+  struct puzzle *p;
+  char *text;
+  unsigned int len, words, longest;
+  unsigned long line, bytes;
+  int status, valid, found;
+  clock_t start, read_time, ready, end;
+
+  if (argc != 2) {
+    printf("Uso: %s archivo.txt\n", argv[0]);
+    return 1;
+  }
+  file = fopen(argv[1], "r");
+  if (file == NULL) {
+    printf("No se pudo abrir %s\n", argv[1]);
+    return 1;
+  }
+
+  printf("version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,bytes_solicitados,asignacion\n");
+  line = 0;
+  while (1) {
+    start = clock();
+    status = measure_line(file, &len, &words, &longest);
+    if (status == 0) {
+      break;
+    }
+    if (status < 0) {
+      fclose(file);
+      return 1;
+    }
+    line = line + 1;
+    if (len == 0) {
+      continue;
+    }
+
+    p = calloc(1, sizeof(struct puzzle));
+    if (p == NULL) {
+      fclose(file);
+      return 1;
+    }
+    p->num_words = words;
+    p->max_len = longest;
+    text = calloc(len + 1, sizeof(char));
+    if (text == NULL || !read_text(file, text, len)) {
+      free(text);
+      free(p);
+      fclose(file);
+      return 1;
+    }
+    bytes = required_memory(p, len);
+    read_time = clock();
+
+    p->start = calloc(words, sizeof(unsigned int));
+    p->word_len = calloc(words, sizeof(unsigned int));
+    if (p->start == NULL || p->word_len == NULL) {
+      free(p->start);
+      free(p->word_len);
+      free(text);
+      free(p);
+      fclose(file);
+      return 1;
+    }
+    valid = prepare_puzzle(p, text);
+    ready = clock();
+
+    found = 0;
+    if (valid) {
+      found = solve_puzzle(p);
+    }
+    end = clock();
+
+    printf("01,%lu,%u,%u,", line, words - 1, longest);
+    print_result(p, found, valid, bytes, read_time - start, ready - read_time, end - ready);
+
+    free(p->start);
+    free(p->word_len);
+    free(text);
+    free(p);
+  }
+  fclose(file);
+  return 0;
 }
