@@ -1,0 +1,200 @@
+#!/bin/sh
+# Arma las tablas y graficos de los experimentos E1 a E6 a partir de sus carpetas de resultados.
+# Uso: ./analizar.sh DIR_E1 DIR_E3 DIR_E4 DIR_E5
+#   DIR_E1: bench.sh con todas las versiones, -O0 (datos.csv)
+#   DIR_E3: bench.sh con 02-05, -O2 (datos.csv)
+#   DIR_E4: duplicacion.sh (duplicacion.csv)
+#   DIR_E5: memoria.sh (memoria.csv y resumen.txt)
+# Deja todo en results/analisis_<fecha>/ (csv con las tablas y png con los graficos).
+
+set -e
+cd "$(dirname "$0")/.."
+if [ $# -ne 4 ]; then
+  echo "Uso: $0 DIR_E1 DIR_E3 DIR_E4 DIR_E5"
+  exit 1
+fi
+e1=$1
+e3=$2
+e4=$3
+e5=$4
+out=results/analisis_$(date +%Y-%m-%d_%H%M%S)
+mkdir -p "$out"
+echo "e1: $e1" > "$out/fuentes.txt"
+echo "e3: $e3" >> "$out/fuentes.txt"
+echo "e4: $e4" >> "$out/fuentes.txt"
+echo "e5: $e5" >> "$out/fuentes.txt"
+
+# Grupo de W y de L de cada puzle, igual que en subconjunto.py
+grupos='
+function grupo_w(w) { return w <= 3 ? "2-3" : w <= 7 ? "4-7" : w <= 15 ? "8-15" : w <= 31 ? "16-31" : "32+" }
+function grupo_l(l) { return l <= 6 ? "<=6" : l <= 8 ? "7-8" : ">=9" }'
+
+# Paso 1: una fila por version y puzle, con la mediana del tiempo de busqueda entre repeticiones
+# columnas de datos.csv: archivo,corrida,version,linea,sumandos,largo,letras,encontrada,
+#                        lectura_s,preparacion_s,busqueda_s,nodos,...
+por_puzle() {
+  echo "version,linea,W,L,grupo_w,grupo_l,busqueda_ms,nodos"
+  tail -n +2 "$1" | awk -F , '{ print $3 "," $4 "," $5 "," $6 "," $11 * 1000 "," $12 }' |
+    sort -t , -k1,1 -k2,2n -k5,5g |
+    awk -F , "$grupos"'
+      function cerrar() {
+        if (n > 0)
+          print clave "," w "," l "," grupo_w(w) "," grupo_l(l) "," t[int((n + 1) / 2)] "," nodos
+      }
+      $1 "," $2 != clave { cerrar(); clave = $1 "," $2; n = 0 }
+      { n = n + 1; t[n] = $5; w = $3; l = $4; nodos = $6 }
+      END { cerrar() }'
+}
+por_puzle "$e1/datos.csv" > "$out/e1_por_puzle.csv"
+por_puzle "$e3/datos.csv" > "$out/e3_por_puzle.csv"
+
+# Paso 2 (E1): tabla por version: puzles, nodos totales, tiempo total y mediana por puzle
+echo "version,puzles,nodos_total,busqueda_total_ms,mediana_por_puzle_ms" > "$out/e1_versiones.csv"
+for v in $(tail -n +2 "$out/e1_por_puzle.csv" | cut -d , -f 1 | sort -u); do
+  grep "^$v," "$out/e1_por_puzle.csv" | cut -d , -f 7,8 | sort -t , -k1,1g |
+    awk -F , -v v="$v" '{ n = n + 1; t[n] = $1; s = s + $1; nodos = nodos + $2 }
+      END { printf "%s,%d,%d,%.3f,%.3f\n", v, n, nodos, s, t[int((n + 1) / 2)] }' >> "$out/e1_versiones.csv"
+done
+
+# Paso 3 (E2): mediana del tiempo y de los nodos por version y casilla (grupo de W x grupo de L)
+echo "version,grupo_w,grupo_l,puzles,mediana_ms,mediana_nodos" > "$out/e2_casillas.csv"
+tail -n +2 "$out/e1_por_puzle.csv" | sort -t , -k1,1 -k5,5 -k6,6 -k7,7g |
+  awk -F , '
+    function cerrar() {
+      if (n > 0) {
+        printf "%s,%d,%s,%s\n", clave, n, t[int((n + 1) / 2)], nd[int((n + 1) / 2)]
+      }
+    }
+    $1 "," $5 "," $6 != clave { cerrar(); clave = $1 "," $5 "," $6; n = 0 }
+    { n = n + 1; t[n] = $7; nd[n] = $8 }
+    END { cerrar() }' >> "$out/e2_casillas.csv"
+# nota: la mediana de nodos se toma en el mismo orden que el tiempo (aproximada)
+
+# Paso 4 (E3): factorial orden x poda x compilacion con las versiones 02 a 05
+echo "version,orden,poda,opt,nodos_total,busqueda_total_ms" > "$out/e3_factorial.csv"
+for par in "02 palabra no" "03 columna no" "04 palabra si" "05 columna si"; do
+  set -- $par
+  awk -F , -v v="$1" -v o="$2" -v p="$3" '$1 == v { s = s + $7; nodos = nodos + $8 }
+    END { printf "%s,%s,%s,O0,%d,%.3f\n", v, o, p, nodos, s }' "$out/e1_por_puzle.csv" >> "$out/e3_factorial.csv"
+  awk -F , -v v="$1" -v o="$2" -v p="$3" '$1 == v { s = s + $7; nodos = nodos + $8 }
+    END { printf "%s,%s,%s,O2,%d,%.3f\n", v, o, p, nodos, s }' "$out/e3_por_puzle.csv" >> "$out/e3_factorial.csv"
+done
+
+# Paso 5 (E4): ajustar costo por nodo = a * W + b por version (solo puntos de duplicacion)
+# y comparar la recta con los puntos de control
+echo "version,a_us_por_sumando,b_us" > "$out/e4_ajuste.csv"
+echo "version,W,medido_us,predicho_us,error_pct" > "$out/e4_control.csv"
+for v in $(tail -n +2 "$e4/duplicacion.csv" | cut -d , -f 1 | sort -u); do
+  awk -F , -v v="$v" '$1 == v && $8 != "control" { print $2, $6 }' "$e4/duplicacion.csv" > "$out/e4_$v.dat"
+  gnuplot -e "set fit quiet; set fit logfile '/dev/null'; f(x) = a * x + b; a = 0.001; b = 0.05;
+    fit f(x) '$out/e4_$v.dat' using 1:2 via a, b;
+    set print '$out/e4_$v.fit'; print a, b" 2> /dev/null
+  read a b < "$out/e4_$v.fit"
+  echo "$v,$a,$b" >> "$out/e4_ajuste.csv"
+  awk -F , -v v="$v" -v a="$a" -v b="$b" '$1 == v && $8 == "control" {
+      p = a * $2 + b; printf "%s,%d,%s,%.4f,%.1f\n", v, $2, $6, p, (p - $6) * 100 / $6 }' \
+    "$e4/duplicacion.csv" >> "$out/e4_control.csv"
+done
+
+# Paso 6 (E5): memoria por sumando (pendiente de maxrss contra W) y W maximo en 1 GB
+echo "version,bytes_por_sumando,W_max_1GB" > "$out/e5_memoria.csv"
+for v in $(tail -n +2 "$e5/memoria.csv" | cut -d , -f 1 | sort -u); do
+  awk -F , -v v="$v" '$1 == v { print $2, $5 * 1024 }' "$e5/memoria.csv" > "$out/e5_$v.dat"
+  gnuplot -e "set fit quiet; set fit logfile '/dev/null'; g(x) = c * x + d; c = 10; d = 1000000;
+    fit g(x) '$out/e5_$v.dat' using 1:2 via c, d;
+    set print '$out/e5_$v.fit'; print c, d" 2> /dev/null
+  read c d < "$out/e5_$v.fit"
+  wmax=""
+  if [ -f "$e5/resumen.txt" ]; then
+    wmax=$(awk -v v="$v:" '$1 == v { print $NF }' "$e5/resumen.txt")
+  fi
+  echo "$v,$c,$wmax" >> "$out/e5_memoria.csv"
+done
+
+# Paso 7 (E6): tiempo estimado para resolver el puzle mas grande que cabe en 1 GB
+# 05 a 09 guardan los datos igual que 04, asi que usan el W maximo de 04.
+# Los nodos son los del puzle sintetico mas grande medido en E4 (misma semilla).
+echo "version,W_max_1GB,us_por_nodo_estimado,nodos,horas_estimadas" > "$out/e6_estimacion.csv"
+tail -n +2 "$out/e4_ajuste.csv" | while IFS=, read v a b; do
+  if [ "$v" = 10 ]; then m=10; else m=04; fi
+  wmax=$(awk -F , -v m="$m" '$1 == m { print $3 }' "$out/e5_memoria.csv")
+  nodos=$(awk -F , -v v="$v" '$1 == v { n = $5 } END { print n }' "$e4/duplicacion.csv")
+  if [ -n "$wmax" ]; then
+    awk -v v="$v" -v w="$wmax" -v a="$a" -v b="$b" -v n="$nodos" 'BEGIN {
+      c = a * w + b; printf "%s,%d,%.1f,%d,%.1f\n", v, w, c, n, c * n / 1000000 / 3600 }' >> "$out/e6_estimacion.csv"
+  fi
+done
+
+# Paso 8: graficos
+cd "$out"
+gnuplot <<'EOF'
+set terminal pngcairo size 900,600 font ",11"
+set datafile separator ","
+set key outside right
+
+# E1: nodos y tiempo total por version (escala logaritmica)
+set output "e1_versiones.png"
+set multiplot layout 1,2 title "E1: todas las versiones sobre el subconjunto (-O0)"
+set logscale y
+set style data histogram
+set style fill solid 0.7
+set xtics rotate by -45
+set ylabel "nodos (total)"
+plot "e1_versiones.csv" using 3:xtic(1) title "" lc rgb "#4477aa"
+set ylabel "busqueda total (ms)"
+plot "e1_versiones.csv" using 4:xtic(1) title "" lc rgb "#cc6677"
+unset multiplot
+
+# E3: grafico de efectos (orden en el eje x, una linea por poda y compilacion)
+set output "e3_efectos.png"
+set style data linespoints
+set xtics norotate
+set xrange [-0.3:1.3]
+set multiplot layout 1,2 title "E3: orden de las letras x poda (x compilacion)"
+set ylabel "nodos (total)"
+set xtics ("por palabra" 0, "por columna" 1)
+plot "< grep ',no,O0' e3_factorial.csv" using (strcol(2) eq "columna" ? 1 : 0):5 title "sin poda" lw 2, \
+     "< grep ',si,O0' e3_factorial.csv" using (strcol(2) eq "columna" ? 1 : 0):5 title "con poda" lw 2
+set ylabel "busqueda total (ms)"
+plot "< grep ',no,O0' e3_factorial.csv" using (strcol(2) eq "columna" ? 1 : 0):6 title "sin poda -O0" lw 2, \
+     "< grep ',si,O0' e3_factorial.csv" using (strcol(2) eq "columna" ? 1 : 0):6 title "con poda -O0" lw 2, \
+     "< grep ',no,O2' e3_factorial.csv" using (strcol(2) eq "columna" ? 1 : 0):6 title "sin poda -O2" lw 2 dt 2, \
+     "< grep ',si,O2' e3_factorial.csv" using (strcol(2) eq "columna" ? 1 : 0):6 title "con poda -O2" lw 2 dt 2
+unset multiplot
+EOF
+
+# E4: costo por nodo contra W, puntos medidos y recta ajustada (log-log)
+{
+  echo 'set terminal pngcairo size 900,600 font ",11"'
+  echo 'set output "e4_costo_por_nodo.png"'
+  echo 'set title "E4: costo por nodo al duplicar W (L = 6)"'
+  echo 'set logscale xy; set key left top'
+  echo 'set xlabel "W (sumandos)"; set ylabel "microsegundos por nodo"'
+  printf 'plot '
+  sep=""
+  tail -n +2 e4_ajuste.csv | while IFS=, read v a b; do
+    printf '%s"e4_%s.dat" using 1:2 with points pt 7 title "%s", %s * x + %s with lines notitle' "$sep" "$v" "$v" "$a" "$b"
+    sep=", "
+  done
+  echo
+} > e4.gp
+gnuplot e4.gp
+
+# E5: memoria contra W, con la linea de 1 GB
+{
+  echo 'set terminal pngcairo size 900,600 font ",11"'
+  echo 'set output "e5_memoria.png"'
+  echo 'set title "E5: memoria maxima contra W (L = 6, sin busqueda)"'
+  echo 'set key left top; set xlabel "W (sumandos)"; set ylabel "memoria maxima (MB)"'
+  printf 'plot 1024 with lines dt 2 lc rgb "black" title "1 GB"'
+  for f in e5_*.dat; do
+    v=${f#e5_}
+    v=${v%.dat}
+    printf ', "%s" using 1:($2 / 1048576) with linespoints title "%s"' "$f" "$v"
+  done
+  echo
+} > e5.gp
+gnuplot e5.gp
+
+echo "listo: $out"
+ls
