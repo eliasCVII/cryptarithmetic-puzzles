@@ -47,7 +47,7 @@ done
 # puzle maximo para 10_main en 1 GB solo lee y prepara el puzle (sin buscar)
 sed 's/found = solve_puzzle(p);/found = 0;/' 10_main.c > salida/10_prep.c
 gcc -O0 -I. -o salida/10_prep salida/10_prep.c
-for p in e7_max e7_mayor; do
+for p in e7_menor e7_max e7_mayor; do
   echo "$(date +%H:%M) E7 $p"
   (ulimit -v 1048576; salida/10_prep $p.txt) > salida/$p.csv
   echo "estado $?" > salida/${p}_estado.txt
