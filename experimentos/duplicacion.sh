@@ -1,8 +1,9 @@
 #!/bin/sh
 # E4: costo por nodo al duplicar la cantidad de sumandos W (largo L fijo, puzles sinteticos).
 # Indicador: tiempo de busqueda / nodos (cada W es otro puzle, con otra cantidad de nodos).
-# Regla de detencion: se duplica W hasta que las ultimas 3 razones costo(2W)/costo(W)
-# difieren entre si en menos de 0.3 (el crecimiento se estabilizo), o hasta W_MAX.
+# Regla de detencion: se duplica W hasta que la razon costo(2W)/costo(W) sea >= 1.8 dos veces
+# seguidas, o hasta W_MAX. Si costo(W) = a*W + b, razon >= 1.8 equivale a a*W >= 4*b:
+# al menos el 80% del costo de un nodo se debe a recorrer los W sumandos.
 # Puntos de control (opcional): despues de estabilizarse, se mide tambien cada W de CONTROL,
 # para comprobar que la recta ajustada se mantiene lejos de donde se midio.
 # Uso: ./duplicacion.sh "05 06 07 08 09 10" [L=6] [W_INI=16] [W_MAX=262144] ["CONTROL"]
@@ -27,7 +28,7 @@ done
 for v in $versiones; do
   w=$w_ini
   anterior=""
-  razones=""
+  seguidas=0
   while [ $w -le $w_max ]; do
     p=$dir/puzles/W$w.txt
     if [ ! -f "$p" ]; then
@@ -40,18 +41,17 @@ for v in $versiones; do
     razon=""
     if [ -n "$anterior" ]; then
       razon=$(awk -v c="$costo" -v a="$anterior" 'BEGIN { printf "%.3f", c / a }')
-      razones="$razones $razon"
     fi
     echo "$v,$w,$largo,$busqueda,$nodos,$costo,$razon,duplicacion" >> "$csv"
     echo "$v W=$w busqueda=${busqueda}s nodos=$nodos us/nodo=$costo razon=$razon"
-    # Paso 3: regla de detencion con las ultimas 3 razones
-    estable=$(echo "$razones" | awk '{ if (NF < 3) { print 0; exit }
-      a = $(NF - 2); b = $(NF - 1); c = $NF
-      mx = a; if (b > mx) mx = b; if (c > mx) mx = c
-      mn = a; if (b < mn) mn = b; if (c < mn) mn = c
-      print (mx - mn < 0.3) }')
-    if [ "$estable" = 1 ]; then
-      echo "$v: razon estable en W=$w"
+    # Paso 3: regla de detencion: razon >= 1.8 dos veces seguidas
+    if [ -n "$razon" ] && [ "$(awk -v r="$razon" 'BEGIN { print (r >= 1.8) }')" = 1 ]; then
+      seguidas=$((seguidas + 1))
+    else
+      seguidas=0
+    fi
+    if [ $seguidas -eq 2 ]; then
+      echo "$v: razon >= 1.8 dos veces seguidas en W=$w"
       break
     fi
     anterior=$costo
