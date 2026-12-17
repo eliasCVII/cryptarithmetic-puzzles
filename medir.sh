@@ -44,8 +44,7 @@ for w in 16 32 64 128 256 512 1024 2048 4096 16384 65536 262144; do
   salida/10_O0 e6_W$w.txt > salida/e6_10_W$w.csv
 done
 
-# puzle maximo de 10 en 1 GB: solo lee y prepara el puzle (sin buscar), con un limite real de
-# memoria (ulimit -v). e7_max deberia caber (estado 0) y e7_mayor, apenas mas grande, no.
+# puzle maximo para 10_main en 1 GB solo lee y prepara el puzle (sin buscar)
 sed 's/found = solve_puzzle(p);/found = 0;/' 10_main.c > salida/10_prep.c
 gcc -O0 -I. -o salida/10_prep salida/10_prep.c
 for p in e7_max e7_mayor; do
@@ -54,8 +53,7 @@ for p in e7_max e7_mayor; do
   echo "estado $?" > salida/${p}_estado.txt
 done
 
-# perfil (gprof): cada version compilada con -pg corre una vez el subconjunto; el informe dice
-# cuanto tiempo se fue en cada funcion y cuantas veces se llamo. Estas corridas no miden tiempos.
+# gprof para cada version
 for v in 00 01 02 03 04 05 06 07 08 09 10; do
   echo "$(date +%H:%M) perfil version $v"
   gcc -O0 -pg -o salida/${v}_pg ${v}_main.c
