@@ -14,7 +14,8 @@ w_ini=${3:-16}
 w_max=${4:-262144}
 control=$5
 opt=${OPT:--O0}
-dir=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)_duplicacion_${opt#-}
+nombre=${NOMBRE:-duplicacion} # nombre de la carpeta (e4, lejano)
+dir=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)_${nombre}_${opt#-}
 mkdir -p "$dir/bin" "$dir/puzles"
 csv=$dir/duplicacion.csv
 echo "version,W,L,busqueda_s,nodos,us_por_nodo,razon,tipo" > "$csv"

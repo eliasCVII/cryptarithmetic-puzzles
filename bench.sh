@@ -4,6 +4,7 @@
 #   N:       cuantas veces se corre cada version sobre cada archivo
 #   PUZZLES: uno o mas archivos de puzles entre comillas, por ejemplo "entradas.txt literatura.txt"
 # Optimizacion: OPT=-O2 ./bench.sh ... (por defecto -O0)
+# Nombre de la carpeta: NOMBRE=e1 ./bench.sh ... (por defecto bench)
 
 set -e
 cd "$(dirname "$0")"
@@ -17,8 +18,10 @@ puzzles=$2
 shift 2
 opt=${OPT:--O0}
 
-# Carpeta de resultados: fecha, maquina y optimizacion
-dir=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)_${opt#-}
+nombre=${NOMBRE:-bench}
+
+# Carpeta de resultados: fecha, maquina, nombre y optimizacion
+dir=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)_${nombre}_${opt#-}
 mkdir -p "$dir/bin" "$dir/salidas"
 
 # Paso 0: anotar con que se midio
