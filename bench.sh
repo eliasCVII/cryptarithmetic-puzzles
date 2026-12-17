@@ -62,20 +62,4 @@ for f in "$dir"/salidas/*.csv; do
   tail -n +2 "$f" | sed "s/^/$archivo,$corrida,/" >> "$dir/datos.csv"
 done
 
-# Paso 4: resumen por version y archivo: puzles, encontradas, tiempo total de busqueda y nodos
-# columnas de datos.csv: archivo,corrida,version,linea,sumandos,largo,letras,encontrada,lectura_s,preparacion_s,busqueda_s,nodos,...
-echo "version,archivo,puzles,encontradas,busqueda_ms_promedio,nodos" > "$dir/resumen.csv"
-awk -F , -v n="$n" 'NR > 1 {
-    clave = $3 "," $1
-    puzles[clave] = puzles[clave] + 1
-    encontradas[clave] = encontradas[clave] + $8
-    busqueda[clave] = busqueda[clave] + $11
-    nodos[clave] = nodos[clave] + $12
-  }
-  END {
-    for (clave in puzles)
-      printf "%s,%d,%d,%.3f,%.0f\n", clave, puzles[clave] / n, encontradas[clave] / n, busqueda[clave] / n * 1000, nodos[clave] / n
-  }' "$dir/datos.csv" | sort >> "$dir/resumen.csv"
-
 echo "listo: $dir"
-cat "$dir/resumen.csv"

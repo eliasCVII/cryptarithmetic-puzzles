@@ -1,6 +1,7 @@
 #!/bin/sh
 # Arma las tablas y graficos de todos los experimentos (E1 a E8) a partir de las carpetas que dejan.
-# Uso: ./analizar.sh [CARPETA=results]
+# Se corre fuera de la U, con los resultados ya copiados. Necesita gnuplot.
+# Uso: ./analisis/analizar.sh [CARPETA=results]
 # Busca dentro de CARPETA la ultima carpeta de cada experimento, por el final de su nombre:
 #   *_e1_O0 (E1, de ahi salen E2 y E3), *_e4 (E4), *_e5_O1 a *_e5_O3 (E5),
 #   *_e6_O0 y *_lejano_O0 (E6), *_e7 (E7; E8 combina E6 y E7).
