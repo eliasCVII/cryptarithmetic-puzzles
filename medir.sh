@@ -42,18 +42,18 @@ done
 
 # Paso 4 (E4): la version 10 con todos los ordenes de los sumandos
 echo "$(date +%H:%M) E4"
-salida/10_O0 puzles/e4_permutaciones.txt > salida/e4_10.csv
+salida/10_O0 e4_permutaciones.txt > salida/e4_10.csv
 
 # Paso 5 (E6): versiones 05 a 11 con puzles de W = 16 a 2048 sumandos y los controles 4096,
 # 16384 y 65536; la 10 tambien con 262144 (control lejano)
 for v in 05 06 07 08 09 10 11; do
   for w in 16 32 64 128 256 512 1024 2048 4096 16384 65536; do
     echo "$(date +%H:%M) E6 version $v W=$w"
-    salida/${v}_O0 puzles/e6/W$w.txt > salida/e6_${v}_W$w.csv
+    salida/${v}_O0 e6_W$w.txt > salida/e6_${v}_W$w.csv
   done
 done
 echo "$(date +%H:%M) E6 version 10 W=262144"
-salida/10_O0 puzles/e6/W262144.txt > salida/e6_10_W262144.csv
+salida/10_O0 e6_W262144.txt > salida/e6_10_W262144.csv
 
 # Paso 6: marcar el fin
 date > salida/fin.txt
