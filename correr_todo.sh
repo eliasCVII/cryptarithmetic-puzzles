@@ -1,16 +1,15 @@
 #!/bin/sh
-# Corre las partes 0 a 6 en orden, una tras otra, para que no compitan por la CPU.
-# Si la revision (parte 0) falla, no se mide nada. Cada parte tambien se puede correr sola.
-# (E2 y E6 no corren nada: se calculan en analizar.sh con los datos de E1, E4 y E5.)
+# Corre todos los experimentos en orden, uno tras otro, para que no compitan por la CPU.
+# Si la revision falla, no se mide nada. Cada experimento tambien se puede correr solo.
+# (E2, E3 y E8 no corren nada: analizar.sh los calcula con los datos de E1, E6 y E7.)
 cd "$(dirname "$0")"
 echo "inicio: $(date)"
-echo "== Parte 0: revision"
-./experimentos/parte0_revisar.sh || exit 1
-echo "== Parte 1: E1"; ./experimentos/parte1_e1.sh
-echo "== Parte 2: E8"; ./experimentos/parte2_e8.sh
-echo "== Parte 3: E7"; ./experimentos/parte3_e7.sh
-echo "== Parte 4: E4"; ./experimentos/parte4_e4.sh
-echo "== Parte 5: E5"; ./experimentos/parte5_e5.sh
-echo "== Parte 6: control lejano"; ./experimentos/parte6_control_lejano.sh
+echo "== Revision"
+./experimentos/revisar.sh || exit 1
+echo "== E1: versiones"; ./experimentos/e1_versiones.sh
+echo "== E4: orden de los sumandos"; ./experimentos/e4_orden.sh
+echo "== E5: compilador"; ./experimentos/e5_compilador.sh
+echo "== E6: costo por nodo"; ./experimentos/e6_costo_por_nodo.sh
+echo "== E7: puzle maximo en 1 GB"; ./experimentos/e7_puzle_maximo.sh
 echo "fin: $(date)"
 touch terminado

@@ -1,7 +1,7 @@
 #!/bin/sh
-# Parte 0: revisar que la maquina tiene lo necesario antes de medir.
+# Revisar que la maquina tiene lo necesario antes de medir.
 #   1. Herramientas: gcc, python3 (>= 3.9 para gen_big.py), awk.
-#   2. Memoria libre y disco para E5 (~2 GB de cada uno).
+#   2. Memoria libre y disco para E7 (~2 GB de cada uno).
 #   3. Prueba rapida: compilar todas las versiones sin advertencias y comprobar que
 #      los nodos con literatura.txt son los esperados (los nodos no dependen de la maquina).
 cd "$(dirname "$0")/.."
@@ -22,11 +22,11 @@ awk 'BEGIN { printf "awk: %.0f (debe decir 2321551389)\n", 2321551389 }'
 if [ -r /proc/meminfo ]; then
   libre=$(awk '/MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
   echo "memoria disponible: $libre MB"
-  [ "$libre" -ge 2048 ] || { echo "AVISO: menos de 2 GB libres, E5 puede fallar"; error=1; }
+  [ "$libre" -ge 2048 ] || { echo "AVISO: menos de 2 GB libres, E7 puede fallar"; error=1; }
 fi
 disco=$(df -m . | awk 'NR == 2 { print $4 }')
 echo "disco libre: $disco MB"
-[ "$disco" -ge 2048 ] || { echo "AVISO: menos de 2 GB de disco, E5 puede fallar"; error=1; }
+[ "$disco" -ge 2048 ] || { echo "AVISO: menos de 2 GB de disco, E7 puede fallar"; error=1; }
 
 # Paso 3: prueba rapida con literatura.txt
 mkdir -p results/revision

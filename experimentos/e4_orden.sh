@@ -1,11 +1,11 @@
 #!/bin/sh
-# Parte 3 (E7): orden de los sumandos. Todas las permutaciones de los sumandos de los puzles
+# E4: orden de los sumandos. Todas las permutaciones de los sumandos de los puzles
 # del subconjunto con 2 a 5 sumandos, resueltas con la version 10. Indicador: nodos
 # (no tienen ruido, asi que basta una corrida).
-# Uso: ./parte3_e7.sh ["2 3 4 5"]
+# Uso: ./e4_orden.sh ["2 3 4 5"]
 cd "$(dirname "$0")/.."
 ws=${1:-2 3 4 5}
-dir=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)_e7
+dir=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)_e4
 mkdir -p "$dir"
 echo "fecha: $(date '+%d/%m/%Y %H:%M:%S')" > "$dir/info.txt"
 echo "maquina: $(hostname) $(uname -sm)" >> "$dir/info.txt"
