@@ -4,7 +4,7 @@
 # Cada corrida tiene un limite real de memoria (ulimit -v, con con_limite.sh): si el programa
 # termina bien (codigo 0) el puzle cabe; si no pudo reservar la memoria, termina con error y no cabe.
 # Se corre una copia de cada version sin la busqueda (solo lee y prepara) y se anota tambien la
-# memoria que uso de verdad (maxrss).
+# memoria que uso de verdad (medir_memoria.c).
 # Se corre aqui en Linux (no en la U), para saber que W_MAX generar para E7 (generar_puzles.sh).
 # Uso: ./generar/buscar_borde.sh "10" [L=6] [MAX_MB=1024]
 cd "$(dirname "$0")/.."
@@ -29,11 +29,12 @@ for v in $versiones; do
   cp utilidades.h "$dir/bin/"
   gcc -O0 -o "$dir/bin/$v" "$dir/bin/${v}_prep.c"
 done
+gcc -O0 -o "$dir/bin/medir_memoria" experimentos/medir_memoria.c
 
 # Paso 2: medir una version con W sumandos; deja el resultado en la variable estado (0 = cabe)
 medir() {
   python3 generar/gen_big.py "$largo" "$2" 1 > "$dir/puzle.txt"
-  ./experimentos/maxrss.py ./experimentos/con_limite.sh "$max_kb" "$dir/bin/$1" "$dir/puzle.txt" \
+  "$dir/bin/medir_memoria" sh experimentos/con_limite.sh "$max_kb" "$dir/bin/$1" "$dir/puzle.txt" \
     > "$dir/salida.csv" 2> "$dir/rss.txt"
   estado=$?
   kb=$(awk '/maxrss_kb/ { print $2 }' "$dir/rss.txt")

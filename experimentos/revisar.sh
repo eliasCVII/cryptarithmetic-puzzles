@@ -1,6 +1,6 @@
 #!/bin/sh
 # Revisar que la maquina tiene lo necesario antes de medir.
-#   1. Herramientas: gcc, python3 (para maxrss.py y verificar.py), awk.
+#   1. Herramientas: gcc, awk, sort (no se usa Python).
 #   2. Memoria libre y disco para E7 (~2 GB de cada uno).
 #   3. Prueba rapida: compilar todas las versiones sin advertencias y comprobar que
 #      los nodos con literatura.txt son los esperados (los nodos no dependen de la maquina).
@@ -8,14 +8,13 @@ cd "$(dirname "$0")/.."
 error=0
 
 # Paso 1: herramientas
-for h in gcc python3 awk sort; do
+for h in gcc awk sort tar; do
   if ! command -v $h > /dev/null; then
     echo "FALTA: $h"
     error=1
   fi
 done
 gcc --version | head -n 1
-python3 --version
 awk 'BEGIN { printf "awk: %.0f (debe decir 2321551389)\n", 2321551389 }'
 
 # Paso 2: memoria y disco (Linux)

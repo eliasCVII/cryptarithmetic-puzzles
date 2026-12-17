@@ -3,7 +3,7 @@
 # Los puzles vienen ya generados (pendrive, en puzles/e7/W<W>.txt): el mas grande que cabia en la
 # busqueda hecha antes en Linux, algunos un poco mas chicos (por si en este PC cabe algo menos) y
 # uno 1% mas grande. Cada corrida tiene un limite real de memoria (ulimit -v, con con_limite.sh)
-# y se anota la memoria que uso (maxrss.py).
+# y se anota la memoria que uso (medir_memoria.c). No usa Python.
 #   Paso 1: 10 (sin la busqueda) con cada puzle: el mas grande que cabe es el puzle maximo.
 #   Paso 2: el puzle maximo en 00 a 09 (sin la busqueda): deberia caber en todas.
 #   Paso 3: 11 resuelve el puzle maximo de verdad, con el mismo limite, y se verifica la solucion.
@@ -25,11 +25,12 @@ for v in 00 01 02 03 04 05 06 07 08 09 10; do
   gcc -O0 -o "$dir/bin/$v" "$dir/bin/${v}_prep.c"
 done
 gcc -O0 -o "$dir/bin/11_completa" 11_main.c
+gcc -O0 -o "$dir/bin/medir_memoria" experimentos/medir_memoria.c
 
 # medir VERSION W: corre la copia sin busqueda con el puzle W y el limite; agrega una fila a memoria.csv
 echo "version,W,bytes_solicitados,maxrss_kb,cabe" > "$dir/memoria.csv"
 medir() {
-  python3 experimentos/maxrss.py sh experimentos/con_limite.sh "$max_kb" "$dir/bin/$1" "puzles/e7/W$2.txt" \
+  "$dir/bin/medir_memoria" sh experimentos/con_limite.sh "$max_kb" "$dir/bin/$1" "puzles/e7/W$2.txt" \
     > "$dir/salida.csv" 2> "$dir/rss.txt"
   estado=$?
   kb=$(awk '/maxrss_kb/ { print $2 }' "$dir/rss.txt")
@@ -55,13 +56,13 @@ for v in 00 01 02 03 04 05 06 07 08 09; do
 done
 
 # Paso 3: resolverlo de verdad con 11
-python3 experimentos/maxrss.py sh experimentos/con_limite.sh "$max_kb" "$dir/bin/11_completa" "puzles/e7/W$maximo.txt" \
+"$dir/bin/medir_memoria" sh experimentos/con_limite.sh "$max_kb" "$dir/bin/11_completa" "puzles/e7/W$maximo.txt" \
   > "$dir/final_11.csv" 2> "$dir/rss.txt"
 estado=$?
 kb=$(awk '/maxrss_kb/ { print $2 }' "$dir/rss.txt")
 solucion=no_termino
 if [ $estado -eq 0 ]; then
-  solucion=$(python3 experimentos/verificar.py "puzles/e7/W$maximo.txt" "$dir/final_11.csv")
+  solucion=$(sh experimentos/verificar.sh "puzles/e7/W$maximo.txt" "$dir/final_11.csv")
 fi
 echo "version,W,L,letras,encontrada,lectura_s,preparacion_s,busqueda_s,nodos,bytes_solicitados,maxrss_kb,estado,solucion" > "$dir/final.csv"
 awk -F , -v kb="$kb" -v e="$estado" -v s="$solucion" \

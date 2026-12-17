@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 destino=$1
 mkdir -p "$destino/experimentos" "$destino/puzles"
 cp LEEME.txt correr_todo.sh bench.sh utilidades.h literatura.txt subconjunto.txt 0*_main.c 1*_main.c "$destino/"
-cp experimentos/*.sh experimentos/*.py "$destino/experimentos/"
+cp experimentos/*.sh experimentos/*.c "$destino/experimentos/"
 cp -R puzles/e4_mapa.csv puzles/e4_permutaciones.txt puzles/e6 puzles/e7 "$destino/puzles/"
 ls "$destino" "$destino/puzles/e7"
 du -sh "$destino"

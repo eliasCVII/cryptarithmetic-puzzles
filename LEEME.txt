@@ -1,6 +1,6 @@
 Experimentos de criptoaritmetica (E. Contreras V. y N. Diaz G.)
 
-Requisitos: Linux con gcc y python3, y al menos 2 GB de memoria libre.
+Requisitos: Linux con gcc, y al menos 2 GB de memoria libre.
 
 Para medir, abrir una terminal en esta carpeta y escribir:
 
