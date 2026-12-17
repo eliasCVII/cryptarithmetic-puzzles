@@ -45,7 +45,7 @@ por_puzle() {
     awk -F , "$grupos"'
       function cerrar() {
         if (n > 0)
-          print clave "," w "," l "," grupo_w(w) "," grupo_l(l) "," t[int((n + 1) / 2)] "," nodos
+          print clave "," w "," l "," grupo_w(w) "," grupo_l(l) "," (t[int((n + 1) / 2)] + t[int((n + 2) / 2)]) / 2 "," nodos
       }
       $1 "," $2 != clave { cerrar(); clave = $1 "," $2; n = 0 }
       { n = n + 1; t[n] = $5; w = $3; l = $4; nodos = $6 }
@@ -59,7 +59,7 @@ echo "version,puzles,nodos_total,busqueda_total_ms,mediana_por_puzle_ms" > "$out
 for v in $(tail -n +2 "$out/e1_por_puzle.csv" | cut -d , -f 1 | sort -u); do
   grep "^$v," "$out/e1_por_puzle.csv" | cut -d , -f 7,8 | sort -t , -k1,1g |
     awk -F , -v v="$v" '{ n = n + 1; t[n] = $1; s = s + $1; nodos = nodos + $2 }
-      END { printf "%s,%d,%.0f,%.3f,%.3f\n", v, n, nodos, s, t[int((n + 1) / 2)] }' >> "$out/e1_versiones.csv"
+      END { printf "%s,%d,%.0f,%.3f,%.3f\n", v, n, nodos, s, (t[int((n + 1) / 2)] + t[int((n + 2) / 2)]) / 2 }' >> "$out/e1_versiones.csv"
 done
 
 # Paso 3 (E2): mediana del tiempo y de los nodos por version y casilla (grupo de W x grupo de L)
@@ -68,13 +68,23 @@ tail -n +2 "$out/e1_por_puzle.csv" | sort -t , -k1,1 -k5,5 -k6,6 -k7,7g |
   awk -F , '
     function cerrar() {
       if (n > 0) {
-        printf "%s,%d,%s,%s\n", clave, n, t[int((n + 1) / 2)], nd[int((n + 1) / 2)]
+        printf "%s,%d,%.6f,%.1f\n", clave, n, (t[int((n + 1) / 2)] + t[int((n + 2) / 2)]) / 2, (nd[int((n + 1) / 2)] + nd[int((n + 2) / 2)]) / 2
       }
     }
     $1 "," $5 "," $6 != clave { cerrar(); clave = $1 "," $5 "," $6; n = 0 }
-    { n = n + 1; t[n] = $7; nd[n] = $8 }
+    # los tiempos ya vienen ordenados por sort; los nodos se ordenan aparte (insercion)
+    {
+      n = n + 1
+      t[n] = $7
+      j = n
+      while (j > 1 && nd[j - 1] > $8 + 0) {
+        nd[j] = nd[j - 1]
+        j = j - 1
+      }
+      nd[j] = $8 + 0
+    }
     END { cerrar() }' >> "$out/e2_casillas.csv"
-# nota: la mediana de nodos se toma en el mismo orden que el tiempo (aproximada)
+# Los tiempos y los nodos se ordenan independientemente.
 
 # Paso 4 (E3): factorial orden x poda x compilacion con las versiones 02 a 05
 echo "version,orden,poda,opt,nodos_total,busqueda_total_ms" > "$out/e3_factorial.csv"
@@ -131,7 +141,7 @@ done
 echo "version,W_max_1GB,us_por_nodo_estimado,nodos,segundos_estimados,horas_estimadas" > "$out/e6_estimacion.csv"
 tail -n +2 "$out/e4_ajuste.csv" | while IFS=, read v a b; do
   wmax=$(awk -F , '$1 == "10" { print $3 }' "$out/e5_memoria.csv")
-  nodos=$(awk -F , -v v="$v" '$1 == v { n = $5 } END { print n }' "$e4/duplicacion.csv")
+  nodos=$(awk -F , -v v="$v" '$1 == v && $2 + 0 > max { max = $2 + 0; n = $5 } END { print n }' "$e4/duplicacion.csv")
   if [ -n "$wmax" ]; then
     awk -v v="$v" -v w="$wmax" -v a="$a" -v b="$b" -v n="$nodos" 'BEGIN {
       c = a * w + b; printf "%s,%.0f,%.4f,%.0f,%.1f,%.1f\n", v, w, c, n, c * n / 1000000, c * n / 1000000 / 3600 }' >> "$out/e6_estimacion.csv"
@@ -148,7 +158,7 @@ echo "puzle,W,ordenes,min,mediana,max,max_sobre_min,original" > "$out/e7_por_puz
 awk -F , '
   function cerrar() {
     if (n > 0)
-      printf "%s,%s,%d,%.0f,%.0f,%.0f,%.1f,%.0f\n", p, w, n, x[1], x[int((n + 1) / 2)], x[n], x[n] / x[1], orig
+      printf "%s,%s,%d,%.0f,%.1f,%.0f,%.17g,%.0f\n", p, w, n, x[1], (x[int((n + 1) / 2)] + x[int((n + 2) / 2)]) / 2, x[n], x[n] / x[1], orig
   }
   $1 != p { cerrar(); p = $1; n = 0 }
   { n = n + 1; x[n] = $3; w = $2; if ($4 == 1) orig = $3 }
@@ -156,7 +166,7 @@ awk -F , '
 echo "W,puzles,ordenes_por_puzle,mediana_max_sobre_min,mayor_max_sobre_min" > "$out/e7_por_W.csv"
 tail -n +2 "$out/e7_por_puzle.csv" | sort -t , -k2,2n -k7,7g |
   awk -F , '
-    function cerrar() { if (n > 0) printf "%s,%d,%s,%s,%s\n", w, n, ord, r[int((n + 1) / 2)], r[n] }
+    function cerrar() { if (n > 0) printf "%s,%d,%s,%.6f,%.6f\n", w, n, ord, (r[int((n + 1) / 2)] + r[int((n + 2) / 2)]) / 2, r[n] }
     $2 != w { cerrar(); w = $2; n = 0 }
     { n = n + 1; r[n] = $7; ord = $3 }
     END { cerrar() }' >> "$out/e7_por_W.csv"
