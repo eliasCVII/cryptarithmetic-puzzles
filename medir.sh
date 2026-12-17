@@ -19,14 +19,14 @@ uptime >> salida/maquina.txt
 
 # compila todos los main con -O0, -O1, -O2 y -O3
 for opt in O0 O1 O2 O3; do
-  for v in 00 01 02 03 04 05 06 07 08 09 10 11; do
+  for v in 00 01 02 03 04 05 06 07 08 09 10; do
     gcc -$opt -o salida/${v}_$opt ${v}_main.c
   done
 done
 
 # corre el subconjunto de puzles 3 veces por binario
 for opt in O0 O1 O2 O3; do
-  for v in 00 01 02 03 04 05 06 07 08 09 10 11; do
+  for v in 00 01 02 03 04 05 06 07 08 09 10; do
     for i in 1 2 3; do
       echo "$(date +%H:%M) E1/E5 $opt version $v corrida $i"
       salida/${v}_$opt subconjunto.txt > salida/e1_${opt}_${v}_$i.csv
@@ -39,14 +39,10 @@ echo "$(date +%H:%M) E4"
 salida/10_O0 e4_permutaciones.txt > salida/e4_10.csv
 
 # costo por nodo: de 16 a 2048 para la recta, 4096 a 262144 para comprobarla
-for v in 05 06 07 08 09 10 11; do
-  for w in 16 32 64 128 256 512 1024 2048 4096 16384 65536; do
-    echo "$(date +%H:%M) E6 version $v W=$w"
-    salida/${v}_O0 e6_W$w.txt > salida/e6_${v}_W$w.csv
-  done
+for w in 16 32 64 128 256 512 1024 2048 4096 16384 65536 262144; do
+  echo "$(date +%H:%M) E6 W=$w"
+  salida/10_O0 e6_W$w.txt > salida/e6_10_W$w.csv
 done
-echo "$(date +%H:%M) E6 version 10 W=262144"
-salida/10_O0 e6_W262144.txt > salida/e6_10_W262144.csv
 
 # puzle maximo de 10 en 1 GB: solo lee y prepara el puzle (sin buscar), con un limite real de
 # memoria (ulimit -v). e7_max deberia caber (estado 0) y e7_mayor, apenas mas grande, no.
