@@ -54,6 +54,16 @@ for p in e7_max e7_mayor; do
   echo "estado $?" > salida/${p}_estado.txt
 done
 
+# perfil (gprof): cada version compilada con -pg corre una vez el subconjunto; el informe dice
+# cuanto tiempo se fue en cada funcion y cuantas veces se llamo. Estas corridas no miden tiempos.
+for v in 00 01 02 03 04 05 06 07 08 09 10; do
+  echo "$(date +%H:%M) perfil version $v"
+  gcc -O0 -pg -o salida/${v}_pg ${v}_main.c
+  salida/${v}_pg subconjunto.txt > salida/perfil_$v.csv
+  gprof -b salida/${v}_pg gmon.out > salida/perfil_$v.txt
+  rm gmon.out
+done
+
 # fin
 date > salida/fin.txt
 echo "$(date +%H:%M) fin"
