@@ -10,40 +10,42 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "utilidades.h"
 
 #define BASE 10
+#define CONFLICT -1  // verify_columns: la asignacion parcial ya no tiene solucion
+#define UNKNOWN BASE // verify_columns: sin contradiccion hasta ahora; 0..9 = digito forzado
+#define NO_LETTER BASE // la palabra no tiene letra en esa columna
 
 struct puzzle {
-  char *text;
-  unsigned int *start;
-  unsigned int *word_len;
-  unsigned int num_words;
-  unsigned int max_len;
-  unsigned char assigned_digits[BASE];
-  unsigned char used_digits[BASE];
-  char unique_chars[BASE];
-  unsigned char num_unique;
+  char *text;                          // la suma; prepare_puzzle cambia cada letra por su indice
+  unsigned int *start;                 // donde empieza cada palabra en text
+  unsigned int *word_len;              // largo de cada palabra
+  unsigned int num_words;              // sumandos + resultado
+  unsigned int max_len;                // largo de la palabra mas larga = columnas
+  unsigned char assigned_digits[BASE]; // digito de cada letra, por indice
+  unsigned char used_digits[BASE];     // 1 si el digito ya lo tiene una letra
+  char unique_chars[BASE];             // las letras distintas; su posicion es su indice
+  unsigned char num_unique;            // cantidad de letras distintas
 };
 
+// Lo que guarda cada nivel de la busqueda iterativa
 struct stack {
-  unsigned int column[BASE + 1];
-  unsigned int position[BASE + 1];
-  unsigned int sum[BASE + 1];
-  unsigned char next_digit[BASE + 1];
-  unsigned char end[BASE + 1];
+  unsigned int column[BASE + 1];      // columna donde quedo la revision
+  unsigned int position[BASE + 1];    // palabra de esa columna donde quedo
+  unsigned int sum[BASE + 1];         // suma parcial de esa columna, con acarreo
+  unsigned char next_digit[BASE + 1]; // siguiente digito por probar
+  unsigned char end[BASE + 1];        // se prueban los digitos menores que end
 };
 
 unsigned long nodes; // nodos visitados por la busqueda
 
+// Bytes que reserva el programa para un puzle: struct, texto y arreglos por palabra.
 unsigned long required_memory(struct puzzle *p, unsigned int len) {
-  unsigned long bytes, words;
-
-  words = p->num_words;
-
-  bytes = sizeof(struct puzzle) + len + 1;
-  return bytes + 2 * words * sizeof(unsigned int);
+  return sizeof(struct puzzle) + len + 1 + 2 * p->num_words * sizeof(unsigned int);
 }
 
+// Devuelve el indice (0-9) de la letra ch; si es nueva, la agrega a unique_chars.
 unsigned char register_char(struct puzzle *p, char ch) {
   unsigned char i;
 
@@ -57,6 +59,7 @@ unsigned char register_char(struct puzzle *p, char ch) {
   return i;
 }
 
+// Separa la suma en palabras: guarda donde empieza cada una y su largo.
 void split_words(struct puzzle *p, char *text) {
   unsigned int i, j;
 
@@ -72,64 +75,74 @@ void split_words(struct puzzle *p, char *text) {
   p->word_len[j] = i - p->start[j];
 }
 
+// Separa las palabras y cambia cada letra de text por su indice (0-9).
+// Las letras se numeran por columna, desde las unidades, para que la
+// busqueda asigne primero las letras de las columnas de la derecha.
 void prepare_puzzle(struct puzzle *p, char *text) {
   unsigned int i, j, position;
-  unsigned char idx;
 
   split_words(p, text);
   for (j = 0; j < p->max_len; j = j + 1) {
     for (i = 0; i < p->num_words; i = i + 1) {
       if (j < p->word_len[i]) {
         position = p->start[i] + p->word_len[i] - j - 1;
-        idx = register_char(p, text[position]);
-        text[position] = idx;
+        text[position] = register_char(p, text[position]);
       }
     }
   }
 }
 
+// Indice de la letra de la palabra word en la columna column (contando
+// desde las unidades), o NO_LETTER si la palabra es mas corta.
 unsigned char get_char_index(struct puzzle *p, unsigned int column, unsigned int word) {
   if (column >= p->word_len[word]) {
-    return BASE;
+    return NO_LETTER;
   }
   return p->text[p->start[word] + p->word_len[word] - column - 1];
 }
 
+// Revisa las columnas desde las unidades con las letras que ya tienen digito
+// (las de indice menor que level) y se detiene en la primera letra sin digito.
+// Devuelve CONFLICT si alguna columna ya no calza, y UNKNOWN si no hay contradiccion.
+// Si la unica letra sin digito de la columna es la del resultado, su digito
+// queda forzado y se devuelve (0-9).
+// Retoma desde el punto que el nivel anterior guardo en stack y guarda en el
+// nivel siguiente donde se detuvo, para no repetir trabajo.
 int verify_columns(struct puzzle *p, struct stack *stack, unsigned char level) {
-  unsigned int column, start, sum, i, result;
-  unsigned char ch_idx;
+  unsigned int column, start, sum, i, last_word;
+  unsigned char letter;
 
   column = stack->column[level];
   start = stack->position[level];
   sum = stack->sum[level];
-  result = p->num_words - 1;
+  last_word = p->num_words - 1;
   while (column < p->max_len) {
-    for (i = start; i < result; i = i + 1) {
-      ch_idx = get_char_index(p, column, i);
-      if (ch_idx != BASE) {
-        if (ch_idx >= level) {
+    for (i = start; i < last_word; i = i + 1) {
+      letter = get_char_index(p, column, i);
+      if (letter != NO_LETTER) {
+        if (letter >= level) {
           stack->column[level + 1] = column;
           stack->position[level + 1] = i;
           stack->sum[level + 1] = sum;
-          return BASE;
+          return UNKNOWN;
         }
-        sum = sum + p->assigned_digits[ch_idx];
+        sum = sum + p->assigned_digits[letter];
       }
     }
-    ch_idx = get_char_index(p, column, result);
-    if (ch_idx == BASE) {
+    letter = get_char_index(p, column, last_word);
+    if (letter == NO_LETTER) {
       if (sum % BASE != 0) {
-        return -1;
+        return CONFLICT;
       }
     } else {
-      if (ch_idx >= level) {
+      if (letter >= level) {
         stack->column[level + 1] = column;
-        stack->position[level + 1] = result;
+        stack->position[level + 1] = last_word;
         stack->sum[level + 1] = sum;
         return sum % BASE;
       }
-      if (p->assigned_digits[ch_idx] != sum % BASE) {
-        return -1;
+      if (p->assigned_digits[letter] != sum % BASE) {
+        return CONFLICT;
       }
     }
     column = column + 1;
@@ -137,15 +150,19 @@ int verify_columns(struct puzzle *p, struct stack *stack, unsigned char level) {
     start = 0;
   }
   if (sum != 0) {
-    return -1;
+    return CONFLICT;
   }
-  return BASE;
+  return UNKNOWN;
 }
 
+// Misma busqueda que backtrack en 08, pero con un ciclo y una pila (stack)
+// en vez de recursion. entering vale 1 al llegar a un nivel nuevo y 0 al
+// volver de uno que ya probo todos sus digitos.
+// Devuelve 1 al encontrar la primera solucion y 0 si no hay.
 int solve_puzzle(struct puzzle *p) {
   struct stack stack;
   unsigned char level, d;
-  int entering, option;
+  int entering, check;
 
   level = 0;
   stack.column[0] = 0;
@@ -155,16 +172,16 @@ int solve_puzzle(struct puzzle *p) {
   while (1) {
     if (entering) {
       nodes = nodes + 1;
-      option = verify_columns(p, &stack, level);
+      check = verify_columns(p, &stack, level);
       stack.next_digit[level] = 0;
       stack.end[level] = 0;
-      if (option >= 0) {
+      if (check != CONFLICT) {
         if (level == p->num_unique) {
           return 1;
         }
-        if (option < BASE) {
-          stack.next_digit[level] = option;
-          stack.end[level] = option + 1;
+        if (check != UNKNOWN) {
+          stack.next_digit[level] = check;
+          stack.end[level] = check + 1;
         } else {
           stack.end[level] = BASE;
         }
@@ -192,8 +209,8 @@ int solve_puzzle(struct puzzle *p) {
   }
 }
 
-#include "utilidades.h"
-
+// Por cada linea del archivo: mide, lee, prepara, busca e imprime una fila
+// del CSV con los tiempos, los nodos y la solucion.
 int main(int argc, char *argv[]) {
   FILE *file;
   struct puzzle *p;
@@ -237,8 +254,12 @@ int main(int argc, char *argv[]) {
     found = solve_puzzle(p);
     end = clock();
 
-    printf("09,%lu,%u,%u,", line, words - 1, longest);
-    print_result(p, found, bytes, read_time - start, ready - read_time, end - ready);
+    printf("09,%lu,%u,%u,%d,%d,", line, words - 1, longest, p->num_unique, found);
+    print_time(read_time - start);
+    print_time(ready - read_time);
+    print_time(end - ready);
+    printf("%lu,%lu,", nodes, bytes);
+    print_solution(p->unique_chars, p->assigned_digits, p->num_unique, found);
 
     free(p->start);
     free(p->word_len);

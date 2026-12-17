@@ -10,31 +10,29 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "utilidades.h"
 
 #define BASE 10
 
 struct puzzle {
-  char *text;
-  unsigned int *start;
-  unsigned int num_words;
-  unsigned int max_len;
-  unsigned char assigned_digits[BASE];
-  unsigned char used_digits[BASE];
-  char unique_chars[BASE];
-  unsigned char num_unique;
+  char *text;                          // la suma, con '\0' en lugar de cada '+' y '='
+  unsigned int *start;                 // donde empieza cada palabra en text
+  unsigned int num_words;              // sumandos + resultado
+  unsigned int max_len;                // largo de la palabra mas larga = columnas
+  unsigned char assigned_digits[BASE]; // digito de cada letra, por indice
+  unsigned char used_digits[BASE];     // 1 si el digito ya lo tiene una letra
+  char unique_chars[BASE];             // las letras distintas; su posicion es su indice
+  unsigned char num_unique;            // cantidad de letras distintas
 };
 
 unsigned long nodes; // nodos visitados por la busqueda
 
+// Bytes que reserva el programa para un puzle: struct, texto y arreglos por palabra.
 unsigned long required_memory(struct puzzle *p, unsigned int len) {
-  unsigned long bytes, words;
-
-  words = p->num_words;
-
-  bytes = sizeof(struct puzzle) + len + 1;
-  return bytes + words * sizeof(unsigned int);
+  return sizeof(struct puzzle) + len + 1 + p->num_words * sizeof(unsigned int);
 }
 
+// Devuelve el indice (0-9) de la letra ch; si es nueva, la agrega a unique_chars.
 unsigned char register_char(struct puzzle *p, char ch) {
   unsigned char i;
 
@@ -48,6 +46,8 @@ unsigned char register_char(struct puzzle *p, char ch) {
   return i;
 }
 
+// Separa la suma en palabras: guarda donde empieza cada una y pone '\0'
+// en cada '+' y '='.
 void split_words(struct puzzle *p, char *text) {
   unsigned int i, j;
 
@@ -62,6 +62,7 @@ void split_words(struct puzzle *p, char *text) {
   }
 }
 
+// Separa las palabras y registra las letras distintas en orden de aparicion.
 void prepare_puzzle(struct puzzle *p, char *text) {
   unsigned int i, j;
 
@@ -73,6 +74,7 @@ void prepare_puzzle(struct puzzle *p, char *text) {
   }
 }
 
+// Devuelve el digito asignado a la letra ch, buscandola entre las letras registradas.
 unsigned char char_to_digit(struct puzzle *p, char ch) {
   unsigned char i;
 
@@ -84,8 +86,11 @@ unsigned char char_to_digit(struct puzzle *p, char ch) {
   return BASE;
 }
 
+// Revisa las columnas desde las unidades: la suma de los sumandos, con el
+// acarreo, debe dar el digito del resultado. Se llama solo cuando todas las
+// letras tienen digito. Devuelve 1 si la suma es correcta y 0 si no.
 int verify_columns(struct puzzle *p, unsigned int column, unsigned int carry) {
-  unsigned int i, len, result, sum;
+  unsigned int i, len, last_word, sum;
   unsigned char expected;
   char ch;
 
@@ -93,8 +98,8 @@ int verify_columns(struct puzzle *p, unsigned int column, unsigned int carry) {
     return carry == 0;
   }
   sum = carry;
-  result = p->num_words - 1;
-  for (i = 0; i < result; i = i + 1) {
+  last_word = p->num_words - 1;
+  for (i = 0; i < last_word; i = i + 1) {
     len = strlen(p->text + p->start[i]);
     if (column < len) {
       ch = p->text[p->start[i] + len - column - 1];
@@ -102,9 +107,9 @@ int verify_columns(struct puzzle *p, unsigned int column, unsigned int carry) {
     }
   }
   expected = 0;
-  len = strlen(p->text + p->start[result]);
+  len = strlen(p->text + p->start[last_word]);
   if (column < len) {
-    ch = p->text[p->start[result] + len - column - 1];
+    ch = p->text[p->start[last_word] + len - column - 1];
     expected = char_to_digit(p, ch);
   }
   if (sum % BASE != expected) {
@@ -113,6 +118,9 @@ int verify_columns(struct puzzle *p, unsigned int column, unsigned int carry) {
   return verify_columns(p, column + 1, sum / BASE);
 }
 
+// Prueba cada digito libre para la letra level (level = cuantas letras ya
+// tienen digito). Con todas asignadas, revisa la suma.
+// Devuelve 1 al encontrar la primera solucion.
 int backtrack(struct puzzle *p, unsigned char level) {
   unsigned char d;
 
@@ -133,12 +141,13 @@ int backtrack(struct puzzle *p, unsigned char level) {
   return 0;
 }
 
+// Busca la primera solucion. Devuelve 1 si la encuentra y 0 si no.
 int solve_puzzle(struct puzzle *p) {
   return backtrack(p, 0);
 }
 
-#include "utilidades.h"
-
+// Por cada linea del archivo: mide, lee, prepara, busca e imprime una fila
+// del CSV con los tiempos, los nodos y la solucion.
 int main(int argc, char *argv[]) {
   FILE *file;
   struct puzzle *p;
@@ -181,8 +190,12 @@ int main(int argc, char *argv[]) {
     found = solve_puzzle(p);
     end = clock();
 
-    printf("00,%lu,%u,%u,", line, words - 1, longest);
-    print_result(p, found, bytes, read_time - start, ready - read_time, end - ready);
+    printf("00,%lu,%u,%u,%d,%d,", line, words - 1, longest, p->num_unique, found);
+    print_time(read_time - start);
+    print_time(ready - read_time);
+    print_time(end - ready);
+    printf("%lu,%lu,", nodes, bytes);
+    print_solution(p->unique_chars, p->assigned_digits, p->num_unique, found);
 
     free(p->start);
     free(text);
