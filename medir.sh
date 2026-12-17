@@ -48,6 +48,16 @@ done
 echo "$(date +%H:%M) E6 version 10 W=262144"
 salida/10_O0 e6_W262144.txt > salida/e6_10_W262144.csv
 
+# puzle maximo de 10 en 1 GB: solo lee y prepara el puzle (sin buscar), con un limite real de
+# memoria (ulimit -v). e7_max deberia caber (estado 0) y e7_mayor, apenas mas grande, no.
+sed 's/found = solve_puzzle(p);/found = 0;/' 10_main.c > salida/10_prep.c
+gcc -O0 -I. -o salida/10_prep salida/10_prep.c
+for p in e7_max e7_mayor; do
+  echo "$(date +%H:%M) E7 $p"
+  (ulimit -v 1048576; salida/10_prep $p.txt) > salida/$p.csv
+  echo "estado $?" > salida/${p}_estado.txt
+done
+
 # fin
 date > salida/fin.txt
 echo "$(date +%H:%M) fin"
