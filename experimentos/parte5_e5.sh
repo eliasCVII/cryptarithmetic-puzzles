@@ -21,7 +21,7 @@ python3 experimentos/escalar.py "$base" "$asignacion" "$k" > "$dir/puzle.txt"
 echo "version,W,bytes_solicitados,maxrss_kb,cabe" > "$dir/cabe_en_todas.csv"
 for v in 00 01 02 03 04 05 06 07 08 09; do
   sed 's/found = solve_puzzle(p);/found = 0;/' ${v}_main.c > "$dir/bin/${v}_prep.c"
-  gcc -O2 -o "$dir/bin/$v" "$dir/bin/${v}_prep.c"
+  gcc -O0 -o "$dir/bin/$v" "$dir/bin/${v}_prep.c"
   ./experimentos/maxrss.py ./experimentos/con_limite.sh "$max_kb" "$dir/bin/$v" "$dir/puzle.txt" \
     > "$dir/salida.csv" 2> "$dir/rss.txt"
   estado=$?

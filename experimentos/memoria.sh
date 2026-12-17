@@ -30,7 +30,7 @@ for v in $versiones; do
     exit 1
   fi
   cp utilidades.h "$dir/bin/"
-  gcc -O2 -o "$dir/bin/$v" "$dir/bin/${v}_prep.c"
+  gcc -O0 -o "$dir/bin/$v" "$dir/bin/${v}_prep.c"
 done
 
 # Paso 2: medir una version con K copias; deja el resultado en la variable estado (0 = cabe)
