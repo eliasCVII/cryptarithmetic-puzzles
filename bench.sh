@@ -71,7 +71,7 @@ awk -F , -v n="$n" 'NR > 1 {
   }
   END {
     for (clave in puzles)
-      printf "%s,%d,%d,%.3f,%d\n", clave, puzles[clave] / n, encontradas[clave] / n, busqueda[clave] / n * 1000, nodos[clave] / n
+      printf "%s,%d,%d,%.3f,%.0f\n", clave, puzles[clave] / n, encontradas[clave] / n, busqueda[clave] / n * 1000, nodos[clave] / n
   }' "$dir/datos.csv" | sort >> "$dir/resumen.csv"
 
 echo "listo: $dir"

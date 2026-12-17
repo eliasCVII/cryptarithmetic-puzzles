@@ -1,0 +1,4 @@
+#!/bin/sh
+# Parte 1 (E1): todas las versiones sobre el subconjunto, -O0, 3 repeticiones.
+cd "$(dirname "$0")/.."
+./bench.sh 3 "subconjunto.txt" 0*_main.c 10_main.c

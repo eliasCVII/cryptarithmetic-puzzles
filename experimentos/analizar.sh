@@ -1,28 +1,31 @@
 #!/bin/sh
 # Arma las tablas y graficos de los experimentos E1 a E6 a partir de sus carpetas de resultados.
-# Uso: ./analizar.sh DIR_E1 DIR_E3 DIR_E4 DIR_E5
+# Uso: ./analizar.sh DIR_E1 DIR_E3 DIR_E4 DIR_E5 DIR_E7
 #   DIR_E1: bench.sh con todas las versiones, -O0 (datos.csv)
 #   DIR_E3: bench.sh con 02-05, -O2 (datos.csv)
 #   DIR_E4: duplicacion.sh (duplicacion.csv)
 #   DIR_E5: memoria.sh (memoria.csv y resumen.txt)
+#   DIR_E7: parte3_e7.sh (mapa.csv y salida.csv)
 # Deja todo en results/analisis_<fecha>/ (csv con las tablas y png con los graficos).
 
 set -e
 cd "$(dirname "$0")/.."
-if [ $# -ne 4 ]; then
-  echo "Uso: $0 DIR_E1 DIR_E3 DIR_E4 DIR_E5"
+if [ $# -ne 5 ]; then
+  echo "Uso: $0 DIR_E1 DIR_E3 DIR_E4 DIR_E5 DIR_E7"
   exit 1
 fi
 e1=$1
 e3=$2
 e4=$3
 e5=$4
+e7=$5
 out=results/analisis_$(date +%Y-%m-%d_%H%M%S)
 mkdir -p "$out"
 echo "e1: $e1" > "$out/fuentes.txt"
 echo "e3: $e3" >> "$out/fuentes.txt"
 echo "e4: $e4" >> "$out/fuentes.txt"
 echo "e5: $e5" >> "$out/fuentes.txt"
+echo "e7: $e7" >> "$out/fuentes.txt"
 
 # Grupo de W y de L de cada puzle, igual que en subconjunto.py
 grupos='
@@ -53,7 +56,7 @@ echo "version,puzles,nodos_total,busqueda_total_ms,mediana_por_puzle_ms" > "$out
 for v in $(tail -n +2 "$out/e1_por_puzle.csv" | cut -d , -f 1 | sort -u); do
   grep "^$v," "$out/e1_por_puzle.csv" | cut -d , -f 7,8 | sort -t , -k1,1g |
     awk -F , -v v="$v" '{ n = n + 1; t[n] = $1; s = s + $1; nodos = nodos + $2 }
-      END { printf "%s,%d,%d,%.3f,%.3f\n", v, n, nodos, s, t[int((n + 1) / 2)] }' >> "$out/e1_versiones.csv"
+      END { printf "%s,%d,%.0f,%.3f,%.3f\n", v, n, nodos, s, t[int((n + 1) / 2)] }' >> "$out/e1_versiones.csv"
 done
 
 # Paso 3 (E2): mediana del tiempo y de los nodos por version y casilla (grupo de W x grupo de L)
@@ -75,9 +78,9 @@ echo "version,orden,poda,opt,nodos_total,busqueda_total_ms" > "$out/e3_factorial
 for par in "02 palabra no" "03 columna no" "04 palabra si" "05 columna si"; do
   set -- $par
   awk -F , -v v="$1" -v o="$2" -v p="$3" '$1 == v { s = s + $7; nodos = nodos + $8 }
-    END { printf "%s,%s,%s,O0,%d,%.3f\n", v, o, p, nodos, s }' "$out/e1_por_puzle.csv" >> "$out/e3_factorial.csv"
+    END { printf "%s,%s,%s,O0,%.0f,%.3f\n", v, o, p, nodos, s }' "$out/e1_por_puzle.csv" >> "$out/e3_factorial.csv"
   awk -F , -v v="$1" -v o="$2" -v p="$3" '$1 == v { s = s + $7; nodos = nodos + $8 }
-    END { printf "%s,%s,%s,O2,%d,%.3f\n", v, o, p, nodos, s }' "$out/e3_por_puzle.csv" >> "$out/e3_factorial.csv"
+    END { printf "%s,%s,%s,O2,%.0f,%.3f\n", v, o, p, nodos, s }' "$out/e3_por_puzle.csv" >> "$out/e3_factorial.csv"
 done
 
 # Paso 5 (E4): ajustar costo por nodo = a * W + b por version (solo puntos de duplicacion)
@@ -121,11 +124,37 @@ tail -n +2 "$out/e4_ajuste.csv" | while IFS=, read v a b; do
   nodos=$(awk -F , -v v="$v" '$1 == v { n = $5 } END { print n }' "$e4/duplicacion.csv")
   if [ -n "$wmax" ]; then
     awk -v v="$v" -v w="$wmax" -v a="$a" -v b="$b" -v n="$nodos" 'BEGIN {
-      c = a * w + b; printf "%s,%d,%.1f,%d,%.1f\n", v, w, c, n, c * n / 1000000 / 3600 }' >> "$out/e6_estimacion.csv"
+      c = a * w + b; printf "%s,%.0f,%.1f,%.0f,%.1f\n", v, w, c, n, c * n / 1000000 / 3600 }' >> "$out/e6_estimacion.csv"
   fi
 done
 
-# Paso 8: graficos
+# Paso 8 (E7): orden de los sumandos. Por puzle: nodos minimo, mediana, maximo y del orden original
+# columnas de mapa.csv: linea,puzle,permutacion,original
+# columnas de salida.csv: version,linea,sumandos,largo,letras,encontrada,...,nodos (10),...
+awk -F , 'NR == FNR { if (FNR > 1) { puzle[$1] = $2; original[$1] = $4 }; next }
+  FNR > 1 { print puzle[$2] "," $3 "," $10 "," original[$2] }' "$e7/mapa.csv" "$e7/salida.csv" |
+  sort -t , -k1,1n -k3,3n > "$out/e7_ordenes.csv"
+echo "puzle,W,ordenes,min,mediana,max,max_sobre_min,original" > "$out/e7_por_puzle.csv"
+awk -F , '
+  function cerrar() {
+    if (n > 0)
+      printf "%s,%s,%d,%.0f,%.0f,%.0f,%.1f,%.0f\n", p, w, n, x[1], x[int((n + 1) / 2)], x[n], x[n] / x[1], orig
+  }
+  $1 != p { cerrar(); p = $1; n = 0 }
+  { n = n + 1; x[n] = $3; w = $2; if ($4 == 1) orig = $3 }
+  END { cerrar() }' "$out/e7_ordenes.csv" >> "$out/e7_por_puzle.csv"
+echo "W,puzles,ordenes_por_puzle,mediana_max_sobre_min,mayor_max_sobre_min" > "$out/e7_por_W.csv"
+tail -n +2 "$out/e7_por_puzle.csv" | sort -t , -k2,2n -k7,7g |
+  awk -F , '
+    function cerrar() { if (n > 0) printf "%s,%d,%s,%s,%s\n", w, n, ord, r[int((n + 1) / 2)], r[n] }
+    $2 != w { cerrar(); w = $2; n = 0 }
+    { n = n + 1; r[n] = $7; ord = $3 }
+    END { cerrar() }' >> "$out/e7_por_W.csv"
+# ejemplo para la figura: el puzle con mas sumandos y mayor diferencia entre ordenes
+ejemplo=$(tail -n +2 "$out/e7_por_puzle.csv" | sort -t , -k2,2n -k7,7g | tail -n 1 | cut -d , -f 1)
+awk -F , -v p="$ejemplo" '$1 == p { n = n + 1; print n, $3, $4 }' "$out/e7_ordenes.csv" > "$out/e7_ejemplo.dat"
+
+# Paso 9: graficos
 cd "$out"
 gnuplot <<'EOF'
 set terminal pngcairo size 900,600 font ",11"
@@ -195,6 +224,19 @@ gnuplot e4.gp
   echo
 } > e5.gp
 gnuplot e5.gp
+
+# E7: nodos de cada orden del puzle de ejemplo, de menor a mayor
+gnuplot <<EOF
+set terminal pngcairo size 900,600 font ",11"
+set output "e7_ejemplo.png"
+set title "E7: nodos hasta la primera solucion segun el orden de los sumandos (puzle $ejemplo)"
+set logscale y
+set key left top
+set xlabel "orden de los sumandos (de menos a mas nodos)"
+set ylabel "nodos"
+plot "e7_ejemplo.dat" using 1:2 with points pt 7 ps 0.6 title "cada orden", \
+     "e7_ejemplo.dat" using (\$3 == 1 ? \$1 : 1/0):2 with points pt 9 ps 2.5 lc rgb "red" title "orden del archivo"
+EOF
 
 echo "listo: $out"
 ls
