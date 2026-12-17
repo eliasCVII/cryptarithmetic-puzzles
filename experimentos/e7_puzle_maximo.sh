@@ -1,13 +1,14 @@
 #!/bin/sh
 # E7: el puzle mas grande que cabe en 1 GB con la version 10 (el puzle final de la investigacion).
-# Los dos puzles vienen ya generados (pendrive, en puzles/e7/): max.txt, el mas grande que cabe
-# segun la busqueda hecha antes en Linux, y mayor.txt, 1% mas grande. Cada corrida tiene un limite
-# real de memoria (ulimit -v, con con_limite.sh) y se anota la memoria que uso (maxrss.py).
-#   Paso 1: 10 (sin la busqueda) con max.txt debe caber, y con mayor.txt no.
-#   Paso 2: max.txt en 00 a 09 (sin la busqueda): deberia caber en todas.
-#   Paso 3: 11 resuelve max.txt de verdad, con el mismo limite, y se verifica la solucion.
+# Los puzles vienen ya generados (pendrive, en puzles/e7/W<W>.txt): el mas grande que cabia en la
+# busqueda hecha antes en Linux, algunos un poco mas chicos (por si en este PC cabe algo menos) y
+# uno 1% mas grande. Cada corrida tiene un limite real de memoria (ulimit -v, con con_limite.sh)
+# y se anota la memoria que uso (maxrss.py).
+#   Paso 1: 10 (sin la busqueda) con cada puzle: el mas grande que cabe es el puzle maximo.
+#   Paso 2: el puzle maximo en 00 a 09 (sin la busqueda): deberia caber en todas.
+#   Paso 3: 11 resuelve el puzle maximo de verdad, con el mismo limite, y se verifica la solucion.
 #           (10 tardaria dias: su tiempo se estima en E8 con la recta de E6.)
-# Uso: ./e7_puzle_maximo.sh [MAX_MB=1024]
+# Uso: sh experimentos/e7_puzle_maximo.sh [MAX_MB=1024]
 cd "$(dirname "$0")/.."
 max_kb=$(( ${1:-1024} * 1024 ))
 dir=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)_e7
@@ -25,37 +26,42 @@ for v in 00 01 02 03 04 05 06 07 08 09 10; do
 done
 gcc -O0 -o "$dir/bin/11_completa" 11_main.c
 
-# medir VERSION PUZLE: corre la copia sin busqueda con el limite y agrega una fila a memoria.csv
-echo "version,puzle,W,bytes_solicitados,maxrss_kb,cabe" > "$dir/memoria.csv"
+# medir VERSION W: corre la copia sin busqueda con el puzle W y el limite; agrega una fila a memoria.csv
+echo "version,W,bytes_solicitados,maxrss_kb,cabe" > "$dir/memoria.csv"
 medir() {
-  ./experimentos/maxrss.py ./experimentos/con_limite.sh "$max_kb" "$dir/bin/$1" "puzles/e7/$2.txt" \
+  python3 experimentos/maxrss.py sh experimentos/con_limite.sh "$max_kb" "$dir/bin/$1" "puzles/e7/W$2.txt" \
     > "$dir/salida.csv" 2> "$dir/rss.txt"
   estado=$?
   kb=$(awk '/maxrss_kb/ { print $2 }' "$dir/rss.txt")
-  w=$(($(tr -cd + < "puzles/e7/$2.txt" | wc -c) + 1))
   bytes=$(awk -F , 'NR == 2 { print $11 }' "$dir/salida.csv")
   if [ $estado -eq 0 ]; then cabe=si; else cabe=no; fi
-  echo "$1,$2,$w,$bytes,$kb,$cabe" >> "$dir/memoria.csv"
-  echo "$1 $2 W=$w maxrss=${kb}kB cabe=$cabe"
+  echo "$1,$2,$bytes,$kb,$cabe" >> "$dir/memoria.csv"
+  echo "$1 W=$2 maxrss=${kb}kB cabe=$cabe"
 }
 
-# Paso 1: el borde con 10
-medir 10 max
-medir 10 mayor
+# Paso 1: el borde con 10; el puzle maximo es el W mas grande que cabe
+maximo=""
+for w in $(ls puzles/e7 | sed 's/^W//; s/\.txt$//' | sort -n); do
+  medir 10 $w
+  if [ $cabe = si ]; then
+    maximo=$w
+  fi
+done
+echo "puzle maximo: W=$maximo"
 
 # Paso 2: el puzle maximo en 00 a 09
 for v in 00 01 02 03 04 05 06 07 08 09; do
-  medir $v max
+  medir $v $maximo
 done
 
 # Paso 3: resolverlo de verdad con 11
-./experimentos/maxrss.py ./experimentos/con_limite.sh "$max_kb" "$dir/bin/11_completa" puzles/e7/max.txt \
+python3 experimentos/maxrss.py sh experimentos/con_limite.sh "$max_kb" "$dir/bin/11_completa" "puzles/e7/W$maximo.txt" \
   > "$dir/final_11.csv" 2> "$dir/rss.txt"
 estado=$?
 kb=$(awk '/maxrss_kb/ { print $2 }' "$dir/rss.txt")
 solucion=no_termino
 if [ $estado -eq 0 ]; then
-  solucion=$(python3 experimentos/verificar.py puzles/e7/max.txt "$dir/final_11.csv")
+  solucion=$(python3 experimentos/verificar.py "puzles/e7/W$maximo.txt" "$dir/final_11.csv")
 fi
 echo "version,W,L,letras,encontrada,lectura_s,preparacion_s,busqueda_s,nodos,bytes_solicitados,maxrss_kb,estado,solucion" > "$dir/final.csv"
 awk -F , -v kb="$kb" -v e="$estado" -v s="$solucion" \

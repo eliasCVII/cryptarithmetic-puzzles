@@ -6,7 +6,6 @@
 # Optimizacion: OPT=-O2 ./bench.sh ... (por defecto -O0)
 # Nombre de la carpeta: NOMBRE=e1 ./bench.sh ... (por defecto bench)
 
-set -e
 cd "$(dirname "$0")"
 
 if [ $# -lt 3 ]; then

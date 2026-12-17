@@ -165,16 +165,17 @@ if [ -n "$lejano" ]; then
 fi
 
 # E7: el puzle maximo: si cabe en cada version, memoria usada por sumando, y 11 resolviendolo
-# columnas de memoria.csv: version,puzle,W,bytes_solicitados,maxrss_kb,cabe
-echo "version,puzle,W,maxrss_kb,bytes_por_sumando,cabe" > "$out/e7_memoria.csv"
-awk -F , 'NR > 1 { printf "%s,%s,%s,%s,%.2f,%s\n", $1, $2, $3, $5, $5 * 1024 / $3, $6 }' "$e7/memoria.csv" >> "$out/e7_memoria.csv"
+# columnas de memoria.csv: version,W,bytes_solicitados,maxrss_kb,cabe
+echo "version,W,maxrss_kb,bytes_por_sumando,cabe" > "$out/e7_memoria.csv"
+awk -F , 'NR > 1 { printf "%s,%s,%s,%.2f,%s\n", $1, $2, $4, $4 * 1024 / $2, $5 }' "$e7/memoria.csv" >> "$out/e7_memoria.csv"
 cp "$e7/final.csv" "$out/e7_final.csv"
 
 # E8: tiempo estimado para resolver un puzle dificil (el aleatorio de E6, 3677979 nodos)
 # del tamano del puzle final: el mas grande que cabe en 1 GB con 10.
 # 11 no se estima: su costo por nodo no crece con W, y el puzle final lo resuelve de verdad en E7.
 echo "version,W_max_1GB,us_por_nodo_estimado,nodos,segundos_estimados,horas_estimadas" > "$out/e8_estimacion.csv"
-wmax=$(awk -F , '$1 == "10" && $2 == "max" { print $3 }' "$out/e7_memoria.csv")
+# el puzle maximo es el W mas grande que cupo con 10
+wmax=$(awk -F , '$1 == "10" && $5 == "si" && $2 + 0 > w { w = $2 + 0 } END { print w }' "$out/e7_memoria.csv")
 tail -n +2 "$out/e6_ajuste.csv" | grep -v '^11,' | while IFS=, read v a b; do
   nodos=$(awk -F , -v v="$v" '$1 == v && $2 + 0 > max { max = $2 + 0; n = $5 } END { print n }' "$e6/duplicacion.csv")
   awk -v v="$v" -v w="$wmax" -v a="$a" -v b="$b" -v n="$nodos" 'BEGIN {

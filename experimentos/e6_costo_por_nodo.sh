@@ -5,5 +5,5 @@
 #   Paso 2: control lejano: la version 10 con W = 262144, para comprobar que la recta a*W + b
 #           sigue valiendo lejos de donde se ajusto (se compara con la recta del paso 1 al analizar).
 cd "$(dirname "$0")/.."
-NOMBRE=e6 ./experimentos/duplicacion.sh "05 06 07 08 09 10 11" 6 16 262144 "4096 16384 65536"
-NOMBRE=lejano ./experimentos/duplicacion.sh "10" 6 16 262144 "262144"
+NOMBRE=e6 sh experimentos/duplicacion.sh "05 06 07 08 09 10 11" 6 16 262144 "4096 16384 65536"
+NOMBRE=lejano sh experimentos/duplicacion.sh "10" 6 16 262144 "262144"

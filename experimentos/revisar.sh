@@ -28,13 +28,17 @@ disco=$(df -m . | awk 'NR == 2 { print $4 }')
 echo "disco libre: $disco MB"
 [ "$disco" -ge 2048 ] || { echo "AVISO: menos de 2 GB de disco, E7 puede fallar"; error=1; }
 
-# Paso 2b: los puzles generados antes (E4 y E6 en el repositorio; E7 copiados del pendrive)
-for f in puzles/e4_permutaciones.txt puzles/e6/W262144.txt puzles/e7/max.txt puzles/e7/mayor.txt; do
+# Paso 2b: los puzles generados antes
+for f in puzles/e4_permutaciones.txt puzles/e6/W262144.txt; do
   if [ ! -f "$f" ]; then
-    echo "FALTA: $f (los de puzles/e7/ se copian del pendrive)"
+    echo "FALTA: $f"
     error=1
   fi
 done
+if [ $(ls puzles/e7 2> /dev/null | wc -l) -lt 2 ]; then
+  echo "FALTA: los puzles de puzles/e7/"
+  error=1
+fi
 
 # Paso 3: prueba rapida con literatura.txt
 mkdir -p results/revision

@@ -1,0 +1,15 @@
+Experimentos de criptoaritmetica (E. Contreras V. y N. Diaz G.)
+
+Requisitos: Linux con gcc y python3, y al menos 2 GB de memoria libre.
+
+Para medir, abrir una terminal en esta carpeta y escribir:
+
+    sh correr_todo.sh
+
+La medicion sigue sola en segundo plano (unas 4 horas), aunque se cierre la terminal.
+No apagar el PC ni usarlo para otras tareas pesadas mientras tanto.
+El avance se puede ver en el archivo results/correr_todo.log.
+
+Al terminar aparecen en esta carpeta:
+  - el archivo "terminado"
+  - el archivo resultados_<maquina>_<fecha>.tar.gz, que es lo que hay que copiar de vuelta al pendrive.
