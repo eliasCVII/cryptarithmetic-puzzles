@@ -4,7 +4,7 @@
 #   2. Cada puzle se ubica en una casilla segun W (sumandos) y L (largo de la palabra mas larga).
 #      W se agrupa duplicando: 2-3, 4-7, 8-15, 16-31, 32+.  L: <=6, 7-8, >=9.
 #   3. De cada casilla se toman POR_CASILLA puzles al azar (semilla fija), o todos si hay menos.
-# Uso: ./subconjunto.py [POR_CASILLA=20] > subconjunto.txt
+# Uso (desde la raiz del repositorio): ./generar/subconjunto.py [POR_CASILLA=20] > subconjunto.txt
 import random
 import sys
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Experimento del orden de los sumandos: escribe todas las permutaciones de los sumandos
 # de cada puzle con W sumandos (W en la lista), dejando el resultado al final.
-# Uso: ./permutaciones.py subconjunto.txt "2 3 4 5" > permutaciones.txt 2> mapa.csv
+# Uso: ./generar/permutaciones.py subconjunto.txt "2 3 4 5" > permutaciones.txt 2> mapa.csv
 #   permutaciones.txt: un puzle por linea (para el solver)
 #   mapa.csv: linea,puzle,permutacion,original (original = 1 si es el orden del archivo)
 import itertools

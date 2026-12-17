@@ -1,16 +1,17 @@
 #!/bin/sh
-# E7 (paso 1): busca el puzle mas grande (cantidad de sumandos W) que se puede preparar con
+# Busca el puzle mas grande (cantidad de sumandos W) que se puede preparar con
 # MAX_MB de memoria. Los puzles son aleatorios (gen_big.py, palabras de L letras, semilla 1).
 # Cada corrida tiene un limite real de memoria (ulimit -v, con con_limite.sh): si el programa
 # termina bien (codigo 0) el puzle cabe; si no pudo reservar la memoria, termina con error y no cabe.
 # Se corre una copia de cada version sin la busqueda (solo lee y prepara) y se anota tambien la
 # memoria que uso de verdad (maxrss).
-# Uso: ./memoria.sh "10" [L=6] [MAX_MB=1024]
+# Se corre aqui en Linux (no en la U), para saber que W_MAX generar para E7 (generar_puzles.sh).
+# Uso: ./generar/buscar_borde.sh "10" [L=6] [MAX_MB=1024]
 cd "$(dirname "$0")/.."
 versiones=$1
 largo=${2:-6}
 max_kb=$(( ${3:-1024} * 1024 ))
-dir=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)_e7
+dir=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)_borde
 mkdir -p "$dir/bin"
 echo "largo: $largo" > "$dir/info.txt"
 echo "limite_kb: $max_kb" >> "$dir/info.txt"
@@ -31,7 +32,7 @@ done
 
 # Paso 2: medir una version con W sumandos; deja el resultado en la variable estado (0 = cabe)
 medir() {
-  python3 experimentos/gen_big.py "$largo" "$2" 1 > "$dir/puzle.txt"
+  python3 generar/gen_big.py "$largo" "$2" 1 > "$dir/puzle.txt"
   ./experimentos/maxrss.py ./experimentos/con_limite.sh "$max_kb" "$dir/bin/$1" "$dir/puzle.txt" \
     > "$dir/salida.csv" 2> "$dir/rss.txt"
   estado=$?

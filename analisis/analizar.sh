@@ -164,29 +164,17 @@ if [ -n "$lejano" ]; then
     "$out/e6_ajuste.csv" "$lejano/duplicacion.csv" >> "$out/e6_control.csv"
 fi
 
-# E7: memoria por sumando (pendiente de maxrss contra W) y W maximo en 1 GB
-echo "version,bytes_por_sumando,W_max_1GB" > "$out/e7_memoria.csv"
-for v in $(tail -n +2 "$e7/memoria.csv" | cut -d , -f 1 | sort -u); do
-  awk -F , -v v="$v" '$1 == v && $6 == 0 { print $2, $5 * 1024 }' "$e7/memoria.csv" > "$out/e7_$v.dat"
-  gnuplot -e "set fit quiet; set fit logfile '/dev/null'; g(x) = c * x + d; c = 10; d = 1000000;
-    fit g(x) '$out/e7_$v.dat' using 1:2 via c, d;
-    set print '$out/e7_$v.fit'; print c, d" 2> /dev/null
-  read c d < "$out/e7_$v.fit"
-  wmax=""
-  if [ -f "$e7/resumen.txt" ]; then
-    wmax=$(awk -v v="$v:" '$1 == v { print $NF }' "$e7/resumen.txt")
-  fi
-  echo "$v,$c,$wmax" >> "$out/e7_memoria.csv"
-done
-# el puzle final: cabe en 00 a 09, y resuelto de verdad con 11
-cp "$e7/cabe_en_todas.csv" "$out/e7_cabe_en_todas.csv"
+# E7: el puzle maximo: si cabe en cada version, memoria usada por sumando, y 11 resolviendolo
+# columnas de memoria.csv: version,puzle,W,bytes_solicitados,maxrss_kb,cabe
+echo "version,puzle,W,maxrss_kb,bytes_por_sumando,cabe" > "$out/e7_memoria.csv"
+awk -F , 'NR > 1 { printf "%s,%s,%s,%s,%.2f,%s\n", $1, $2, $3, $5, $5 * 1024 / $3, $6 }' "$e7/memoria.csv" >> "$out/e7_memoria.csv"
 cp "$e7/final.csv" "$out/e7_final.csv"
 
 # E8: tiempo estimado para resolver un puzle dificil (el aleatorio de E6, 3677979 nodos)
 # del tamano del puzle final: el mas grande que cabe en 1 GB con 10.
 # 11 no se estima: su costo por nodo no crece con W, y el puzle final lo resuelve de verdad en E7.
 echo "version,W_max_1GB,us_por_nodo_estimado,nodos,segundos_estimados,horas_estimadas" > "$out/e8_estimacion.csv"
-wmax=$(awk -F , '$1 == "10" { print $3 }' "$out/e7_memoria.csv")
+wmax=$(awk -F , '$1 == "10" && $2 == "max" { print $3 }' "$out/e7_memoria.csv")
 tail -n +2 "$out/e6_ajuste.csv" | grep -v '^11,' | while IFS=, read v a b; do
   nodos=$(awk -F , -v v="$v" '$1 == v && $2 + 0 > max { max = $2 + 0; n = $5 } END { print n }' "$e6/duplicacion.csv")
   awk -v v="$v" -v w="$wmax" -v a="$a" -v b="$b" -v n="$nodos" 'BEGIN {
@@ -274,22 +262,6 @@ EOF
   echo
 } > e6.gp
 gnuplot e6.gp
-
-# E7: memoria contra W, con la linea de 1 GB
-{
-  echo 'set terminal pngcairo size 900,600 font ",11"'
-  echo 'set output "e7_memoria.png"'
-  echo 'set title "E7: memoria maxima contra W (puzles aleatorios, L = 6, sin busqueda)"'
-  echo 'set key left top; set xlabel "W (sumandos)"; set ylabel "memoria maxima (MB)"'
-  printf 'plot 1024 with lines dt 2 lc rgb "black" title "1 GB"'
-  for f in e7_*.dat; do
-    v=${f#e7_}
-    v=${v%.dat}
-    printf ', "%s" using 1:($2 / 1048576) with linespoints title "%s"' "$f" "$v"
-  done
-  echo
-} > e7.gp
-gnuplot e7.gp
 
 echo "listo: $out"
 ls

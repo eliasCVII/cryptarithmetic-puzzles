@@ -1,11 +1,12 @@
 #!/bin/sh
-# E4: costo por nodo al duplicar la cantidad de sumandos W (largo L fijo, puzles sinteticos).
+# E6: costo por nodo al duplicar la cantidad de sumandos W (largo L fijo, puzles sinteticos).
 # Indicador: tiempo de busqueda / nodos (cada W es otro puzle, con otra cantidad de nodos).
 # Regla de detencion: se duplica W hasta que la razon costo(2W)/costo(W) sea >= 1.8 dos veces
 # seguidas, o hasta W_MAX. Si costo(W) = a*W + b, razon >= 1.8 equivale a a*W >= 4*b:
 # al menos el 80% del costo de un nodo se debe a recorrer los W sumandos.
 # Puntos de control (opcional): despues de estabilizarse, se mide tambien cada W de CONTROL,
 # para comprobar que la recta ajustada se mantiene lejos de donde se midio.
+# Los puzles ya estan generados en puzles/e6/W<W>.txt (con generar/generar_puzles.sh).
 # Uso: ./duplicacion.sh "05 06 07 08 09 10" [L=6] [W_INI=16] [W_MAX=262144] ["CONTROL"]
 cd "$(dirname "$0")/.."
 versiones=$1
@@ -16,7 +17,7 @@ control=$5
 opt=${OPT:--O0}
 nombre=${NOMBRE:-duplicacion} # nombre de la carpeta (e4, lejano)
 dir=results/$(date +%Y-%m-%d_%H%M%S)_$(hostname)_${nombre}_${opt#-}
-mkdir -p "$dir/bin" "$dir/puzles"
+mkdir -p "$dir/bin"
 csv=$dir/duplicacion.csv
 echo "version,W,L,busqueda_s,nodos,us_por_nodo,razon,tipo" > "$csv"
 
@@ -31,10 +32,7 @@ for v in $versiones; do
   anterior=""
   seguidas=0
   while [ $w -le $w_max ]; do
-    p=$dir/puzles/W$w.txt
-    if [ ! -f "$p" ]; then
-      python3 experimentos/gen_big.py "$largo" "$w" 1 > "$p"
-    fi
+    p=puzles/e6/W$w.txt
     "$dir/bin/$v" "$p" > "$dir/salida.csv"
     busqueda=$(awk -F , 'NR == 2 { print $9 }' "$dir/salida.csv")
     nodos=$(awk -F , 'NR == 2 { print $10 }' "$dir/salida.csv")
@@ -60,10 +58,7 @@ for v in $versiones; do
   done
   # Paso 4: puntos de control
   for w in $control; do
-    p=$dir/puzles/W$w.txt
-    if [ ! -f "$p" ]; then
-      python3 experimentos/gen_big.py "$largo" "$w" 1 > "$p"
-    fi
+    p=puzles/e6/W$w.txt
     "$dir/bin/$v" "$p" > "$dir/salida.csv"
     busqueda=$(awk -F , 'NR == 2 { print $9 }' "$dir/salida.csv")
     nodos=$(awk -F , 'NR == 2 { print $10 }' "$dir/salida.csv")
@@ -72,5 +67,4 @@ for v in $versiones; do
     echo "$v W=$w (control) busqueda=${busqueda}s nodos=$nodos us/nodo=$costo"
   done
 done
-rm -rf "$dir/puzles"
 echo "listo: $dir"
