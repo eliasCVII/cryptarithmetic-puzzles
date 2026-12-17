@@ -1,7 +1,7 @@
 #!/bin/sh
 cd "$(dirname "$0")"
 
-# Paso 0: relanzarse en segundo plano y guardar el avance en salida/medir.log
+# lanzar en segundo plano
 if [ "$1" != "segundo_plano" ]; then
   mkdir -p salida
   nohup sh medir.sh segundo_plano > salida/medir.log 2>&1 &
@@ -38,20 +38,18 @@ done
 echo "$(date +%H:%M) E4"
 salida/10_O0 e4_permutaciones.txt > salida/e4_10.csv
 
-# costo por nodo: de 16 a 2048 para la recta, 4096 a 262144 para comprobarla
-for w in 16 32 64 128 256 512 1024 2048 4096 16384 65536 262144; do
-  echo "$(date +%H:%M) E6 W=$w"
-  salida/10_O0 e6_W$w.txt > salida/e6_10_W$w.csv
-done
-
-# puzle maximo para 10_main en 1 GB solo lee y prepara el puzle (sin buscar)
+# puzle cuadrado maximo en 1 GB (n sumandos de n letras) 10_main solo lee y prepara cada puzle
 sed 's/found = solve_puzzle(p);/found = 0;/' 10_main.c > salida/10_prep.c
 gcc -O0 -I. -o salida/10_prep salida/10_prep.c
-for p in e7_menor e7_max e7_mayor; do
+for p in c_menor c_max c_mayor; do
   echo "$(date +%H:%M) E7 $p"
   (ulimit -v 1048576; salida/10_prep $p.txt) > salida/$p.csv
   echo "estado $?" > salida/${p}_estado.txt
 done
+
+echo "$(date +%H:%M) E7 resolver c_max"
+(ulimit -v 1048576; salida/10_O0 c_max.txt) > salida/c_max_resuelto.csv
+echo "estado $?" > salida/c_max_resuelto_estado.txt
 
 # gprof para cada version
 for v in 00 01 02 03 04 05 06 07 08 09 10; do
