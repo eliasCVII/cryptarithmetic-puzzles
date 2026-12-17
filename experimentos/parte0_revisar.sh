@@ -30,7 +30,7 @@ echo "disco libre: $disco MB"
 
 # Paso 3: prueba rapida con literatura.txt
 mkdir -p results/revision
-for v in 00 01 02 03 04 05 06 07 08 09 10; do
+for v in 00 01 02 03 04 05 06 07 08 09 10 11; do
   if ! gcc -Wall -O0 -o results/revision/$v ${v}_main.c 2> results/revision/$v.txt || [ -s results/revision/$v.txt ]; then
     echo "ERROR o advertencia al compilar $v:"
     cat results/revision/$v.txt

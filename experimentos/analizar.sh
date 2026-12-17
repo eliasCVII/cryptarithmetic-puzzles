@@ -1,17 +1,18 @@
 #!/bin/sh
 # Arma las tablas y graficos de los experimentos E1 a E6 a partir de sus carpetas de resultados.
-# Uso: ./analizar.sh DIR_E1 DIR_E3 DIR_E4 DIR_E5 DIR_E7
+# Uso: ./analizar.sh DIR_E1 DIR_E3 DIR_E4 DIR_E5 DIR_E7 [DIR_LEJANO]
 #   DIR_E1: bench.sh con todas las versiones, -O0 (datos.csv)
 #   DIR_E3: bench.sh con 02-05, -O2 (datos.csv)
 #   DIR_E4: duplicacion.sh (duplicacion.csv)
 #   DIR_E5: memoria.sh (memoria.csv y resumen.txt)
 #   DIR_E7: parte3_e7.sh (mapa.csv y salida.csv)
+#   DIR_LEJANO (opcional): parte6_control_lejano.sh (duplicacion.csv); se compara con la recta de E4
 # Deja todo en results/analisis_<fecha>/ (csv con las tablas y png con los graficos).
 
 set -e
 cd "$(dirname "$0")/.."
-if [ $# -ne 5 ]; then
-  echo "Uso: $0 DIR_E1 DIR_E3 DIR_E4 DIR_E5 DIR_E7"
+if [ $# -ne 5 ] && [ $# -ne 6 ]; then
+  echo "Uso: $0 DIR_E1 DIR_E3 DIR_E4 DIR_E5 DIR_E7 [DIR_LEJANO]"
   exit 1
 fi
 e1=$1
@@ -19,6 +20,7 @@ e3=$2
 e4=$3
 e5=$4
 e7=$5
+lejano=$6
 out=results/analisis_$(date +%Y-%m-%d_%H%M%S)
 mkdir -p "$out"
 echo "e1: $e1" > "$out/fuentes.txt"
@@ -26,6 +28,7 @@ echo "e3: $e3" >> "$out/fuentes.txt"
 echo "e4: $e4" >> "$out/fuentes.txt"
 echo "e5: $e5" >> "$out/fuentes.txt"
 echo "e7: $e7" >> "$out/fuentes.txt"
+echo "lejano: $lejano" >> "$out/fuentes.txt"
 
 # Grupo de W y de L de cada puzle, igual que en subconjunto.py
 grupos='
@@ -98,6 +101,13 @@ for v in $(tail -n +2 "$e4/duplicacion.csv" | cut -d , -f 1 | sort -u); do
       p = a * $2 + b; printf "%s,%d,%s,%.4f,%.1f\n", v, $2, $6, p, (p - $6) * 100 / $6 }' \
     "$e4/duplicacion.csv" >> "$out/e4_control.csv"
 done
+# control lejano (parte 6): se compara con la recta de E4, no con la de su propia duplicacion
+if [ -n "$lejano" ]; then
+  awk -F , 'NR == FNR { if (FNR > 1) { a[$1] = $2; b[$1] = $3 }; next }
+    FNR > 1 && $8 == "control" { p = a[$1] * $2 + b[$1]
+      printf "%s,%d,%s,%.4f,%.1f\n", $1, $2, $6, p, (p - $6) * 100 / $6 }' \
+    "$out/e4_ajuste.csv" "$lejano/duplicacion.csv" >> "$out/e4_control.csv"
+fi
 
 # Paso 6 (E5): memoria por sumando (pendiente de maxrss contra W) y W maximo en 1 GB
 echo "version,bytes_por_sumando,W_max_1GB" > "$out/e5_memoria.csv"
@@ -115,16 +125,16 @@ for v in $(tail -n +2 "$e5/memoria.csv" | cut -d , -f 1 | sort -u); do
 done
 
 # Paso 7 (E6): tiempo estimado para resolver el puzle mas grande que cabe en 1 GB
-# 05 a 09 guardan los datos igual que 04, asi que usan el W maximo de 04.
+# 05 a 09 guardan los datos igual que 04, asi que usan el W maximo de 04; 10 y 11 usan el suyo.
 # Los nodos son los del puzle sintetico mas grande medido en E4 (misma semilla).
-echo "version,W_max_1GB,us_por_nodo_estimado,nodos,horas_estimadas" > "$out/e6_estimacion.csv"
+echo "version,W_max_1GB,us_por_nodo_estimado,nodos,segundos_estimados,horas_estimadas" > "$out/e6_estimacion.csv"
 tail -n +2 "$out/e4_ajuste.csv" | while IFS=, read v a b; do
-  if [ "$v" = 10 ]; then m=10; else m=04; fi
+  if [ "$v" = 10 ] || [ "$v" = 11 ]; then m=$v; else m=04; fi
   wmax=$(awk -F , -v m="$m" '$1 == m { print $3 }' "$out/e5_memoria.csv")
   nodos=$(awk -F , -v v="$v" '$1 == v { n = $5 } END { print n }' "$e4/duplicacion.csv")
   if [ -n "$wmax" ]; then
     awk -v v="$v" -v w="$wmax" -v a="$a" -v b="$b" -v n="$nodos" 'BEGIN {
-      c = a * w + b; printf "%s,%.0f,%.1f,%.0f,%.1f\n", v, w, c, n, c * n / 1000000 / 3600 }' >> "$out/e6_estimacion.csv"
+      c = a * w + b; printf "%s,%.0f,%.4f,%.0f,%.1f,%.1f\n", v, w, c, n, c * n / 1000000, c * n / 1000000 / 3600 }' >> "$out/e6_estimacion.csv"
   fi
 done
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Corre las partes 0 a 5 en orden, una tras otra, para que no compitan por la CPU.
+# Corre las partes 0 a 6 en orden, una tras otra, para que no compitan por la CPU.
 # Si la revision (parte 0) falla, no se mide nada. Cada parte tambien se puede correr sola.
 # (E2 y E6 no corren nada: se calculan en analizar.sh con los datos de E1, E4 y E5.)
 cd "$(dirname "$0")"
@@ -11,5 +11,6 @@ echo "== Parte 2: E3"; ./experimentos/parte2_e3.sh
 echo "== Parte 3: E7"; ./experimentos/parte3_e7.sh
 echo "== Parte 4: E4"; ./experimentos/parte4_e4.sh
 echo "== Parte 5: E5"; ./experimentos/parte5_e5.sh
+echo "== Parte 6: control lejano"; ./experimentos/parte6_control_lejano.sh
 echo "fin: $(date)"
 touch terminado
