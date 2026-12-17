@@ -1,9 +1,4 @@
 #!/bin/sh
-# medir.sh : compila todas las versiones, las corre con los puzles ya generados y guarda lo que imprimen.
-# Solo mide: todo queda en la carpeta salida/ (programas compilados y un csv por corrida).
-# Las tablas y graficos se hacen despues, en la casa, con analisis/analizar.sh.
-# Uso (desde esta carpeta): sh medir.sh
-# Sigue solo en segundo plano aunque se cierre la terminal. Al final aparece salida/fin.txt
 cd "$(dirname "$0")"
 
 # Paso 0: relanzarse en segundo plano y guardar el avance en salida/medir.log
