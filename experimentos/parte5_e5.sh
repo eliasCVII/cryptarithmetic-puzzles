@@ -1,12 +1,12 @@
 #!/bin/sh
-# Parte 5 (E5): el puzle mas grande (W) que cabe en 1 GB.
-# Se busca solo para 10 (acumula todas las mejoras de busqueda) y 11 (version final).
+# Parte 5 (E5): el puzle mas grande (W) que cabe en 1 GB con la version 10, que acumula todas
+# las mejoras de busqueda. Ese es el puzle final de la investigacion.
 # 10 es la que mas bytes usa por sumando (texto + matriz), asi que su puzle mas grande
 # deberia caber tambien en 00 a 09: el paso 2 lo comprueba midiendo cada una con ese puzle.
 cd "$(dirname "$0")/.."
 
-# Paso 1: W maximo de 10 y 11
-./experimentos/memoria.sh "10 11" 6 1024
+# Paso 1: W maximo de 10
+./experimentos/memoria.sh "10" 6 1024
 dir=$(ls -d results/*_memoria | tail -n 1)
 
 # Paso 2: el puzle mas grande de 10, medido en 00 a 09 (sin la busqueda, igual que memoria.sh)
