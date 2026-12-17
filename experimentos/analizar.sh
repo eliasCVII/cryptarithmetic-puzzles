@@ -125,11 +125,12 @@ for v in $(tail -n +2 "$e5/memoria.csv" | cut -d , -f 1 | sort -u); do
 done
 
 # Paso 7 (E6): tiempo estimado para resolver el puzle mas grande que cabe en 1 GB
-# 05 a 09 guardan los datos igual que 04, asi que usan el W maximo de 04; 10 y 11 usan el suyo.
+# 05 a 10 se estiman con el mismo puzle: el mas grande que cabe en 1 GB con 10 (parte 5 comprueba
+# que cabe tambien en 00 a 09). 11 usa el suyo, que ademas se resuelve de verdad en la parte 6.
 # Los nodos son los del puzle sintetico mas grande medido en E4 (misma semilla).
 echo "version,W_max_1GB,us_por_nodo_estimado,nodos,segundos_estimados,horas_estimadas" > "$out/e6_estimacion.csv"
 tail -n +2 "$out/e4_ajuste.csv" | while IFS=, read v a b; do
-  if [ "$v" = 10 ] || [ "$v" = 11 ]; then m=$v; else m=04; fi
+  if [ "$v" = 11 ]; then m=11; else m=10; fi
   wmax=$(awk -F , -v m="$m" '$1 == m { print $3 }' "$out/e5_memoria.csv")
   nodos=$(awk -F , -v v="$v" '$1 == v { n = $5 } END { print n }' "$e4/duplicacion.csv")
   if [ -n "$wmax" ]; then
