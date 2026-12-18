@@ -43,13 +43,16 @@ for p in c_menor c_max c_mayor; do
   echo "estado $?" > salida_1/${p}_estado.txt
 done
 
+# lo corre
 echo "$(date +%H:%M) E7 resolver c_max"
 (ulimit -v 1048576; salida_1/10_O0 c_max.txt) > salida_1/c_max_resuelto.csv
 estado=$?
 echo "estado $estado" > salida_1/c_max_resuelto_estado.txt
 
-# si c_max no cabe o falla, se resuelve c_menor
+# si c_max no cabe o falla, se resuelve c_menor y se usa en la prueba final
+grande=c_max
 if [ $estado -ne 0 ]; then
+  grande=c_menor
   echo "$(date +%H:%M) E7 resolver c_menor"
   (ulimit -v 1048576; salida_1/10_O0 c_menor.txt) > salida_1/c_menor_resuelto.csv
   echo "estado $?" > salida_1/c_menor_resuelto_estado.txt
@@ -100,11 +103,11 @@ for v in 00 01 02 03 04 05 06 07 08 09 10; do
   echo "estado $?" > salida_2/e9_${v}_estado.txt
 done
 
-# c_max (23140 x 23140) resuelto por todas las versiones, de la mas rapida a la mas lenta
+# el puzle grande de E7 (c_max o c_menor) resuelto por todas las versiones, de la mas rapida a la mas lenta
 for v in 10 09 08 07 06 05 04 03 02 01 00; do
-  echo "$(date +%H:%M) c_max version $v"
-  (ulimit -v 1048576; salida_1/${v}_O0 c_max.txt) > salida_2/c_max_todas_$v.csv
-  echo "estado $?" > salida_2/c_max_todas_${v}_estado.txt
+  echo "$(date +%H:%M) $grande version $v"
+  (ulimit -v 1048576; salida_1/${v}_O0 $grande.txt) > salida_2/${grande}_todas_$v.csv
+  echo "estado $?" > salida_2/${grande}_todas_${v}_estado.txt
 done
 
 # fin
