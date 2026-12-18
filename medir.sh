@@ -76,6 +76,38 @@ for v in 00 01 02 03 04 05 06 07 08 09 10; do
   rm gmon.out
 done
 
+# E10: mas sumandos (palabras de 6 letras), 10 puzles por tamano
+for w in 10 100 1000 5000; do
+  for v in 00 01 02 03 04 05 06 07 08 09 10; do
+    echo "$(date +%H:%M) E10 sumandos $w version $v"
+    salida/${v}_O0 serie_sumandos_$w.txt > salida/e10_${v}_$w.csv
+    echo "estado $?" > salida/e10_${v}_${w}_estado.txt
+  done
+done
+
+# E11: palabras mas largas (2 sumandos), 10 puzles por tamano
+for l in 10 100 1000 10000 100000 1000000; do
+  for v in 00 01 02 03 04 05 06 07 08 09 10; do
+    echo "$(date +%H:%M) E11 largo $l version $v"
+    salida/${v}_O0 serie_largo_$l.txt > salida/e11_${v}_$l.csv
+    echo "estado $?" > salida/e11_${v}_${l}_estado.txt
+  done
+done
+
+# E9: los 36142 puzles de cryptator, una vez por version
+for v in 00 01 02 03 04 05 06 07 08 09 10; do
+  echo "$(date +%H:%M) E9 version $v"
+  salida/${v}_O0 cryptator.txt > salida/e9_$v.csv
+  echo "estado $?" > salida/e9_${v}_estado.txt
+done
+
+# c_max (23140 x 23140) resuelto por todas las versiones, de la mas rapida a la mas lenta
+for v in 10 09 08 07 06 05 04 03 02 01 00; do
+  echo "$(date +%H:%M) c_max version $v"
+  (ulimit -v 1048576; salida/${v}_O0 c_max.txt) > salida/c_max_todas_$v.csv
+  echo "estado $?" > salida/c_max_todas_${v}_estado.txt
+done
+
 # fin
 date > salida/fin.txt
 echo "$(date +%H:%M) fin"
