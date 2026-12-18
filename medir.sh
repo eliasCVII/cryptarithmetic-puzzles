@@ -1,13 +1,7 @@
 #!/bin/sh
 cd "$(dirname "$0")"
 
-# lanzar en segundo plano
-if [ "$1" != "segundo_plano" ]; then
-  mkdir -p salida_1 salida_2
-  nohup sh medir.sh segundo_plano > salida_1/medir.log 2>&1 &
-  echo "salida_1/medir.log. cada carpeta termina cuando se crea su fin.txt"
-  exit 0
-fi
+mkdir -p salida_1 salida_2
 
 # datos pc
 date > salida_1/maquina.txt
