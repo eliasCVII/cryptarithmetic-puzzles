@@ -62,11 +62,11 @@ for v in 00 01 09; do
   done
 done
 
-# el mismo puzle grande con 3 a 9 letras distintas
-for k in 3 4 5 6 7 8 9; do
-  echo "$(date +%H:%M) E8 c_max_k$k"
-  (ulimit -v 1048576; salida/10_O0 c_max_k$k.txt) > salida/c_max_k${k}_resuelto.csv
-  echo "estado $?" > salida/c_max_k${k}_resuelto_estado.txt
+# la forma de los 263 puzles del subconjunto con 1 a 10 letras distintas
+for k in 1 2 3 4 5 6 7 8 9 10; do
+  echo "$(date +%H:%M) E8 k=$k"
+  salida/00_O0 e8_k$k.txt > salida/e8_00_k$k.csv
+  salida/10_O0 e8_k$k.txt > salida/e8_10_k$k.csv
 done
 
 # gprof para cada version
