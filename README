@@ -1,5 +1,21 @@
-sh medir.sh
+1. Dejar EContrerasVNDiazG-puzles-grandes.tar.gz en la misma carpeta donde se descomprimio
+   EContrerasVNDiazG-experimento.tar.gz y descomprimirlo dentro de EContrerasVNDiazG-experimento
 
-o
+   cd EContrerasVNDiazG-experimento
+   tar -xzf ../EContrerasVNDiazG-puzles-grandes.tar.gz
 
-./medir.sh
+   Quedan c_menor.txt, c_max.txt y c_mayor.txt junto a medir.sh.
+
+2. Correr los experimentos:
+
+   ./medir.sh
+
+   o
+
+   sh medir.sh
+
+3. Resultados:
+
+   salida_1/  E1 a E8, perfil, E10 y E11. Lista cuando aparece salida_1/fin.txt
+   salida_2/  E9 (cryptator completo) y c_max con todas las versiones.
+              Lista cuando aparece salida_2/fin.txt
