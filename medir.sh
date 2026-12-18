@@ -49,7 +49,15 @@ done
 
 echo "$(date +%H:%M) E7 resolver c_max"
 (ulimit -v 1048576; salida/10_O0 c_max.txt) > salida/c_max_resuelto.csv
-echo "estado $?" > salida/c_max_resuelto_estado.txt
+estado=$?
+echo "estado $estado" > salida/c_max_resuelto_estado.txt
+
+# si c_max no cabe o falla, se resuelve c_menor
+if [ $estado -ne 0 ]; then
+  echo "$(date +%H:%M) E7 resolver c_menor"
+  (ulimit -v 1048576; salida/10_O0 c_menor.txt) > salida/c_menor_resuelto.csv
+  echo "estado $?" > salida/c_menor_resuelto_estado.txt
+fi
 
 # la forma de los 263 puzles del subconjunto con 1 a 10 letras distintas
 for k in 1 2 3 4 5 6 7 8 9 10; do
