@@ -38,11 +38,9 @@ done
 echo "$(date +%H:%M) E4"
 salida/10_O0 e4_permutaciones.txt > salida/e4_10.csv
 
-# puzle cuadrado maximo en 1 GB (n sumandos de n letras) 10_main solo lee y prepara cada puzle
-for v in 00 01 09 10; do
-  sed 's/found = solve_puzzle(p);/found = 0;/' ${v}_main.c > salida/${v}_prep.c
-  gcc -O0 -I. -o salida/${v}_prep salida/${v}_prep.c
-done
+# puzle cuadrado maximo en 1 GB (n sumandos de n letras) 10_prep solo lee y prepara cada puzle
+sed 's/found = solve_puzzle(p);/found = 0;/' 10_main.c > salida/10_prep.c
+gcc -O0 -I. -o salida/10_prep salida/10_prep.c
 for p in c_menor c_max c_mayor; do
   echo "$(date +%H:%M) E7 $p"
   (ulimit -v 1048576; salida/10_prep $p.txt) > salida/$p.csv
@@ -53,20 +51,12 @@ echo "$(date +%H:%M) E7 resolver c_max"
 (ulimit -v 1048576; salida/10_O0 c_max.txt) > salida/c_max_resuelto.csv
 echo "estado $?" > salida/c_max_resuelto_estado.txt
 
-# 00 y 01 a 09 usan otra estructura
-for v in 00 01 09; do
-  for p in c_max_00a09 c_mayor_00a09; do
-    echo "$(date +%H:%M) E7 version $v $p"
-    (ulimit -v 1048576; salida/${v}_prep $p.txt) > salida/${p}_$v.csv
-    echo "estado $?" > salida/${p}_${v}_estado.txt
-  done
-done
-
 # la forma de los 263 puzles del subconjunto con 1 a 10 letras distintas
 for k in 1 2 3 4 5 6 7 8 9 10; do
   echo "$(date +%H:%M) E8 k=$k"
-  salida/00_O0 e8_k$k.txt > salida/e8_00_k$k.csv
-  salida/10_O0 e8_k$k.txt > salida/e8_10_k$k.csv
+  for v in 00 01 02 03 04 05 06 07 08 09 10; do
+    salida/${v}_O0 e8_k$k.txt > salida/e8_${v}_k$k.csv
+  done
 done
 
 # gprof para cada version
